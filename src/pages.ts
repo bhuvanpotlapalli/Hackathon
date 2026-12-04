@@ -19,6 +19,7 @@ import {
   clamp,
   flameFor,
   sharedCourses,
+  splitCourses,
   matchScore,
   oppScore,
   starterMilestones,
@@ -216,7 +217,7 @@ export async function dashboard(env: Env, user: Me): Promise<Response> {
   const rows = pairs.map((p) => ({ p, flame: flameFor(byPair.get(p.id) ?? [], p.created_at) }));
   const roleLabel = admin ? "Program admin" : user.role === "mentor" ? "Mentor" : "Mentee";
   const body = `
-<div class="banner"><h1>Hi ${esc(user.name.split(" ")[0])}</h1>
+<div class="banner"><form method="post" action="/logout" style="float:right;position:relative;z-index:1;margin:0"><button class="btn small ghost" type="submit">Log out</button></form><h1>Hi ${esc(user.name.split(" ")[0])}</h1>
 <p>${roleLabel} · <a href="/profile/${user.userId}" style="color:#fff">edit your profile</a> · <a href="/account" style="color:#fff">account</a></p></div>
 <div class="grid">
   ${user.profileRole === "mentor" ? `<a class="card" href="/mentor/${user.userId}"><h3>Mentees who fit</h3><p class="muted">People whose courses you've been through.</p></a>` : `<a class="card" href="/matches/${user.userId}"><h3>Your matches</h3><p class="muted">Mentors ranked by the courses you share.</p></a>`}
@@ -241,30 +242,49 @@ ${
 }
 
 // ---------------------------------------------------------------- Join
-export async function mentorWelcome(env: Env, id: number, _user: Me): Promise<Response> {
+export async function mentorWelcome(env: Env, id: number, user: Me): Promise<Response> {
   const u = await db.getUser(env.DB, id);
-  if (!u || u.role !== "mentor") return notFound("Mentor");
-  const mentees = await db.listMentees(env.DB);
+  if (!u || u.role !== "mentor" || (await db.isEmployerUser(env.DB, id))) return notFound("Mentor");
+  const [mentees, myPairs] = await Promise.all([db.listMentees(env.DB), db.listMentorPairs(env.DB, id)]);
+  const paired = new Set(myPairs.map((p) => p.mentee_id));
+  const open = Math.max(0, u.capacity - myPairs.length);
   const fits = mentees
-    .map((m) => ({ m, r: matchScore(m, u, 0) }))
+    .filter((m) => !paired.has(m.id))
+    .map((m) => ({ m, r: matchScore(m, u, myPairs.length) }))
     .filter((x) => x.r.courses.length || x.m.career === u.career)
     .sort((a, b) => b.r.score - a.r.score)
-    .slice(0, 4);
+    .slice(0, 6);
+  const self = user.userId === id;
   const body = `
-<div class="notice"><a style="float:right" href="/profile/${u.id}">Edit my profile</a>Welcome, ${esc(u.name)}. You're on the mentor list with room for ${u.capacity} mentee${u.capacity > 1 ? "s" : ""}.</div>
-<h1>Mentees who could use your experience</h1>
-<p class="muted">Based on the courses you listed: ${chips(u.courses.split(",").map((c) => c.trim()).filter(Boolean), "sage")}</p>
+<div class="notice"><a style="float:right" href="/profile/${u.id}">${self ? "Edit my profile" : "Profile"}</a>${self ? `Welcome, ${esc(u.name)}.` : esc(u.name)} ${
+    open ? `You have room for ${open} more mentee${open === 1 ? "" : "s"} (${myPairs.length} of ${u.capacity} spots taken).` : `All ${u.capacity} of your mentee spots are taken, so you won't appear in new matches until one opens. You can raise your capacity on your profile.`
+  }</div>
+<h1>${self ? "Your mentees" : "Mentees"}</h1>
+${
+  myPairs.length
+    ? `<div class="grid">${myPairs
+        .map(
+          (p) => `<div class="card"><h3>${esc(p.mentee_name)}</h3><p class="muted">${esc(p.mentee_headline)}</p><p>${esc(p.goal)}</p>
+  <div class="row"><a class="btn small" href="/pair/${p.id}">Open pair page</a><a class="btn small ghost" href="/messages/u:${p.mentee_id}">Message</a></div></div>`,
+        )
+        .join("")}</div>`
+    : `<div class="card"><p class="muted">No mentees yet. When a mentee chooses you, your pair shows up here and on your dashboard, and you get an email.</p></div>`
+}
+<h2 style="margin-top:1.6rem">Mentees who could use your experience</h2>
+<p class="muted">Based on the courses you listed: ${chips(splitCourses(u.courses), "sage")}</p>
 <div class="grid">${
     fits.length
       ? fits
           .map(
-            (x) => `<div class="card"><h3>${esc(x.m.name)}</h3><p class="muted">${esc(x.m.headline)}</p><p>${esc(x.m.goal)}</p>${chips(x.r.reasons)}</div>`,
+            (x) => `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h3 style="margin:0">${esc(x.m.name)}</h3><div class="ring" data-p="${x.r.score}" role="img" aria-label="${x.r.score} percent match"><b>${x.r.score}%</b></div></div>
+  <p class="muted">${esc(x.m.headline)}</p><p>${esc(x.m.goal)}</p>${chips(x.r.reasons)}
+  <div class="row" style="margin-top:.5rem"><a class="btn small ghost" href="/profile/${x.m.id}">Profile</a><a class="btn small ghost" href="/messages/u:${x.m.id}">Message</a></div></div>`,
           )
           .join("")
       : `<div class="card"><p>No mentees match your courses yet. TechWomenAZ will reach out as new mentees join.</p></div>`
   }</div>
-<p class="muted" style="margin-top:1rem">Mentees choose their mentor, so they'll reach out to you.</p>`;
-  return html(layout("Welcome", body));
+<p class="muted" style="margin-top:1rem">Mentees choose their mentor. If someone looks like a great fit, send them a message and invite them to pick you from their matches.</p>`;
+  return html(layout(self ? "Your mentees" : `${u.name}'s mentees`, body));
 }
 
 // ---------------------------------------------------------------- Matches
@@ -295,6 +315,7 @@ export async function matches(env: Env, menteeId: number, url: URL, _user: Me): 
     .slice(0, 3);
 
   const body = `
+${url.searchParams.get("full") ? `<div class="notice" role="alert" style="background:#fdecea;border-color:#f5c2bd;color:#7a1f16">That mentor just filled their last spot. Pick another match below.</div>` : ""}
 ${url.searchParams.get("new") ? `<div class="notice">You're in, ${esc(mentee.name.split(" ")[0])}. ember found these mentors from your courses and goal.</div>` : ""}
 <div class="banner"><a class="btn small ghost onDark" style="float:right;position:relative;z-index:1" href="/profile/${mentee.id}">My profile</a><h1>${myPairs.length ? `Add another mentor, ${esc(mentee.name.split(" ")[0])}` : `Hi ${esc(mentee.name.split(" ")[0])}, here are your top matches`}</h1>
 <p>Ranked by shared courses, goals and schedule. You pick.</p></div>
@@ -359,6 +380,8 @@ export async function choose(req: Request, env: Env, user: Me): Promise<Response
   const mentor = await db.getUser(env.DB, int(f, "mentor", 1, 1e9, 0));
   if (!mentee || mentee.id !== user.userId) return redirect("/home");
   if (!mentee || !mentor || mentee.role !== "mentee" || mentor.role !== "mentor") return notFound("Match");
+  // Employer contacts keep a mentor-shaped profile row, but they are not mentors.
+  if (await db.isEmployerUser(env.DB, mentor.id)) return notFound("Match");
   // One pair per mentor: choosing the same mentor again opens the existing pair.
   const existing = await env.DB.prepare(`SELECT id FROM pairs WHERE mentor_id = ? AND mentee_id = ? AND active = 1`)
     .bind(mentor.id, mentee.id)
@@ -369,6 +392,16 @@ export async function choose(req: Request, env: Env, user: Me): Promise<Response
   if ((load?.n ?? 0) >= mentor.capacity) return redirect(`/matches/${mentee.id}?full=1`);
   const milestones = (await ai.suggestMilestones(env, mentee, mentor)) ?? starterMilestones(mentee.career, mentee.goal);
   const pairId = await db.createPair(env.DB, mentor.id, mentee, milestones);
+  // Tell both people. Best effort: email problems never block the match.
+  const href = appUrl(env, `/pair/${pairId}`);
+  const people = await pairPeople(env, pairId);
+  await sendMails(
+    env,
+    people.map((p) => {
+      const asMentor = p.user_id === mentor.id;
+      return mail.newPair(p.email, p.name, asMentor ? mentee.name : mentor.name, asMentor, href);
+    }),
+  );
   return redirect(`/pair/${pairId}?new=1`);
 }
 
@@ -391,6 +424,7 @@ export async function pairPage(env: Env, pairId: number, url: URL, user: Me): Pr
   const doneCount = milestones.filter((m) => m.done).length;
 
   const body = `
+${pair.active ? "" : `<div class="notice" style="background:#f3ece5;border-color:#e0d2c4;color:#4a3d52">This mentorship has ended. The history below is kept for both of you.${user.userId === pair.mentee_id ? ` <a href="/matches/${pair.mentee_id}">Find a new mentor</a>` : ""}</div>`}
 ${url.searchParams.get("new") ? `<div class="notice">It's a match. ${esc(pair.mentee_name)} and ${esc(pair.mentor_name)} are paired. Book your first 20 minutes.</div>` : ""}
 ${url.searchParams.get("scheduled") ? `<div class="notice">Meeting scheduled. Add it to your calendar below.</div>` : ""}${url.searchParams.get("cancelled") ? `<div class="notice">Meeting cancelled.</div>` : ""}
 ${fromHeat !== null ? `<div class="notice">Meeting logged. Your flame grew from ${fromHeat} to ${flame.heat}.</div>` : ""}
@@ -421,7 +455,7 @@ ${lastNudge ? `<div class="notice">🕯️ <b>From the program team:</b> ${esc(l
     </div>
     ${chatBlock(pair, user)}
     ${await meetingsBlock(env, pair.id)}
-    <form class="card" style="margin-top:1rem" method="post" action="/pair/${pair.id}/log">
+    ${pair.active ? `<form class="card" style="margin-top:1rem" method="post" action="/pair/${pair.id}/log">
       <h2 style="font-size:1.2rem">Log a meeting</h2>
       <fieldset><legend>How did it go?</legend><div class="row">
         <label class="check"><input type="radio" name="rating" value="🔥" checked> 🔥 Great</label>
@@ -433,7 +467,7 @@ ${lastNudge ? `<div class="notice">🕯️ <b>From the program team:</b> ${esc(l
       <input id="conf" name="confidence" type="range" min="1" max="10" value="${conf}" oninput="cOut.value=this.value">
       <input type="hidden" name="from" value="${flame.heat}">
       <button class="btn" type="submit" style="margin-top:1rem;width:100%">Log meeting</button>
-    </form>
+    </form>` : ""}
   </div>
 </div>
 <script>
@@ -452,6 +486,13 @@ btn.textContent='Write another';btn.disabled=false;}).catch(function(){btn.disab
       : `<p class="muted">No meetings yet. Your first one lights the flame.</p>`
   }</div>
 ${
+  pair.active
+    ? `<details class="card" style="margin-top:1rem"><summary style="cursor:pointer;font-weight:600">End this mentorship</summary>
+<p class="muted">Ending the pair frees the mentor's spot and removes it from both dashboards. Meetings, milestones and chat stay in the history.</p>
+<form method="post" action="/pair/${pair.id}/end" onsubmit="return confirm('End this mentorship?')"><input type="hidden" name="confirm" value="end"><button class="btn ghost" type="submit">End mentorship</button></form></details>`
+    : ""
+}
+${
   fromHeat !== null
     ? `<script>
 (function(){var f=document.getElementById('bigFlame');var target=${JSON.stringify(flameHtml(flame, 220).match(/--s:(\d+)px/)![1])};
@@ -468,6 +509,7 @@ document.body.appendChild(s);(function(s){setTimeout(function(){s.style.transfor
 export async function logMeeting(req: Request, env: Env, pairId: number): Promise<Response> {
   const pair = await db.getPair(env.DB, pairId);
   if (!pair) return notFound("Pair");
+  if (!pair.active) return redirect(`/pair/${pairId}`);
   const f = await req.formData();
   const rating = ["🔥", "🙂", "😐"].includes(str(f, "rating")) ? str(f, "rating") : "🙂";
   await db.addCheckin(env.DB, pairId, {
@@ -482,6 +524,24 @@ export async function logMeeting(req: Request, env: Env, pairId: number): Promis
 export async function milestone(env: Env, pairId: number, milestoneId: number): Promise<Response> {
   await db.toggleMilestone(env.DB, pairId, milestoneId);
   return redirect(`/pair/${pairId}`);
+}
+
+export async function endPair(req: Request, env: Env, pairId: number, user: Me): Promise<Response> {
+  const pair = await db.getPair(env.DB, pairId);
+  if (!pair) return notFound("Pair");
+  const f = await req.formData();
+  if (str(f, "confirm", 10) !== "end") return redirect(`/pair/${pairId}`);
+  await db.endPair(env.DB, pairId);
+  const people = await pairPeople(env, pairId);
+  await sendMails(
+    env,
+    people
+      .filter((p) => p.user_id !== user.userId)
+      .map((p) =>
+        mail.pairEnded(p.email, p.name, p.user_id === pair.mentor_id ? pair.mentee_name : pair.mentor_name, appUrl(env, p.user_id === pair.mentee_id ? `/matches/${p.user_id}` : "/home")),
+      ),
+  );
+  return redirect(user.profileRole === "mentee" && user.userId === pair.mentee_id ? `/matches/${user.userId}` : "/home");
 }
 
 // ---------------------------------------------------------------- Campfire (admin)
@@ -605,9 +665,15 @@ export async function nudge(env: Env, pairId: number): Promise<Response> {
 }
 
 // ---------------------------------------------------------------- Opportunities
-export async function opportunities(env: Env, url: URL): Promise<Response> {
-  const [opps, mentees] = await Promise.all([db.listOpportunities(env.DB), db.listMentees(env.DB)]);
-  const asId = parseInt(url.searchParams.get("as") ?? "", 10);
+export async function opportunities(env: Env, url: URL, user: Me): Promise<Response> {
+  const admin = user.admin;
+  const [opps, mentees] = await Promise.all([
+    db.listOpportunities(env.DB),
+    admin ? db.listMentees(env.DB) : user.profileRole === "mentee" ? db.getUser(env.DB, user.userId).then((u) => (u ? [u] : [])) : Promise.resolve([] as User[]),
+  ]);
+  // Mentees see their own fit by default; only program admins can look at another student's fit.
+  const asParam = url.searchParams.get("as");
+  const asId = asParam === null && !admin && user.profileRole === "mentee" ? user.userId : parseInt(asParam ?? "", 10);
   const as = mentees.find((m) => m.id === asId);
   const cards = as
     ? opps
@@ -617,12 +683,16 @@ export async function opportunities(env: Env, url: URL): Promise<Response> {
     : opps.map((o) => oppCard(o));
   const body = `
 ${url.searchParams.get("posted") ? `<div class="notice">Posted. We're matching it to students by coursework.</div>` : ""}
-<div class="banner"><div class="row" style="justify-content:space-between;position:relative;z-index:1"><h1>Opportunities</h1><div class="row"><a class="btn ghost onDark" href="/orgs">Organizations</a><a class="btn" href="/opportunities/new">Post an opportunity</a></div></div>
+<div class="banner"><div class="row" style="justify-content:space-between;position:relative;z-index:1"><h1>Opportunities</h1><div class="row"><a class="btn ghost onDark" href="/orgs">Organizations</a>${admin ? `<a class="btn" href="/opportunities/new">Post an opportunity</a>` : user.role === "employer" ? `<a class="btn" href="/employer/postings/new">Post a role</a>` : ""}</div></div>
 <p>Internships, jobs and programs, matched to the classes you've taken.</p></div>
-<form method="get" class="row card" style="margin-bottom:1rem"><label for="as" style="margin:0">See fit for</label>
+${
+  mentees.length
+    ? `<form method="get" class="row card" style="margin-bottom:1rem"><label for="as" style="margin:0">See fit for</label>
 <select id="as" name="as" style="max-width:260px" onchange="this.form.submit()"><option value="">Everyone</option>${mentees
-    .map((m) => `<option value="${m.id}"${m.id === asId ? " selected" : ""}>${esc(m.name)}</option>`)
-    .join("")}</select><noscript><button class="btn small">Go</button></noscript></form>
+        .map((m) => `<option value="${m.id}"${m.id === asId ? " selected" : ""}>${m.id === user.userId ? "Me" : esc(m.name)}</option>`)
+        .join("")}</select><noscript><button class="btn small">Go</button></noscript></form>`
+    : ""
+}
 <div class="grid">${cards.join("") || `<div class="card">No opportunities yet.</div>`}</div>`;
   return html(layout("Opportunities", body, "/opportunities"));
 }
@@ -680,11 +750,12 @@ export async function oppSubmit(req: Request, env: Env): Promise<Response> {
   return redirect(`/opportunities/${id}?posted=1`);
 }
 
-export async function oppDetail(env: Env, id: number, url: URL): Promise<Response> {
-  const opps = await db.listOpportunities(env.DB);
-  const o = opps.find((x) => x.id === id);
+export async function oppDetail(env: Env, id: number, url: URL, user: Me): Promise<Response> {
+  const o = await env.DB.prepare(`SELECT * FROM opportunities WHERE id = ?`).bind(id).first<import("./logic").Opportunity & { account_id: number | null }>();
   if (!o) return notFound("Opportunity");
-  const mentees = await db.listMentees(env.DB);
+  // Which students fit is shown to program staff and to the employer who posted it, never to other members.
+  const staff = user.admin || (user.role === "employer" && o.account_id === user.accountId);
+  const mentees = staff ? await db.listMentees(env.DB) : user.profileRole === "mentee" && user.role !== "employer" ? [await db.getUser(env.DB, user.userId)].filter((u): u is User => !!u) : [];
   const org = await env.DB.prepare(`SELECT id FROM orgs WHERE name = ?`).bind(o.org).first<{ id: number }>();
   const team = await env.DB.prepare(`SELECT user_id FROM accounts WHERE role = 'admin' ORDER BY id LIMIT 1`).first<{ user_id: number }>();
   const ranked = mentees
@@ -697,7 +768,17 @@ ${url.searchParams.get("posted") ? `<div class="notice">Posted. These students h
 <p><a href="/opportunities">← All opportunities</a></p>
 <div class="two" style="align-items:start">
   ${oppCard(o)}
-  <div class="card"><h2 style="font-size:1.2rem">Best-fit students (${ranked.length})</h2>
+  ${
+    !staff
+      ? `<div class="card"><h2 style="font-size:1.2rem">Your fit</h2>${
+          mentees[0]
+            ? (() => {
+                const r = oppScore(mentees[0], o);
+                return `<p class="score">${r.score}%</p>${chips(r.reasons, "sage")}${r.missing.length ? `<p class="muted" style="font-size:.9rem">To boost your fit: ${esc(r.missing.join(", "))}</p>` : ""}`;
+              })()
+            : `<p class="muted">Students see how their coursework fits this posting here.</p>`
+        }</div>`
+      : `<div class="card"><h2 style="font-size:1.2rem">Best-fit students (${ranked.length})</h2>
   <p class="muted" style="font-size:.9rem">Ranked by coursework coverage, career path and location. TechWomenAZ shares the posting with them, not their contact details.</p>
   ${
     ranked.length
@@ -709,7 +790,8 @@ ${url.searchParams.get("posted") ? `<div class="notice">Posted. These students h
           )
           .join("")
       : `<p class="muted">No students match yet. They'll appear as people join.</p>`
-  }</div>
+  }</div>`
+  }
 </div>
 <div class="card" style="margin-top:1rem"><h2 style="font-size:1.2rem;margin-top:0">Questions about this posting?</h2>
 <p class="muted" style="margin:.2rem 0 .7rem">Ask the program team about this posting. They answer here, and employers only see what you put on your profile.</p>
@@ -719,8 +801,10 @@ ${oppCoursesBlock(o.id)}`;
 }
 
 // ---------------------------------------------------------------- AI JSON endpoints
-export async function apiWhy(env: Env, url: URL): Promise<Response> {
-  const mentee = await db.getUser(env.DB, parseInt(url.searchParams.get("mentee") ?? "", 10) || 0);
+export async function apiWhy(env: Env, url: URL, user: Me): Promise<Response> {
+  const menteeId = parseInt(url.searchParams.get("mentee") ?? "", 10) || 0;
+  if (!user.admin && menteeId !== user.userId) return Response.json({ error: "not allowed" }, { status: 403 });
+  const mentee = await db.getUser(env.DB, menteeId);
   const mentor = await db.getUser(env.DB, parseInt(url.searchParams.get("mentor") ?? "", 10) || 0);
   if (!mentee || !mentor) return Response.json({ error: "not found" }, { status: 404 });
   const r = await ai.whyClick(env, mentee, mentor, matchScore(mentee, mentor, 0).courses);

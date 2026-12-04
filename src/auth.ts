@@ -139,7 +139,17 @@ async function startSession(env: Env, accountId: number): Promise<Response> {
 export async function logout(req: Request, env: Env): Promise<Response> {
   const token = cookieValue(req, COOKIE);
   if (token) await env.DB.prepare(`DELETE FROM sessions WHERE id = ?`).bind(await sha256(token)).run();
-  return new Response(null, { status: 303, headers: { location: "/", "set-cookie": sessionCookie("", 0) } });
+  return new Response(null, { status: 303, headers: { location: "/login?out=1", "set-cookie": sessionCookie("", 0) } });
+}
+
+/** A plain page with a sign-out button, for anyone who opens /logout directly. */
+export function logoutPage(user: Me | null): Response {
+  const body = user
+    ? `<div class="card" style="max-width:26rem"><h1>Log out</h1><p class="muted">You're signed in as ${esc(user.email)}.</p>
+<form method="post" action="/logout"><button class="btn" type="submit" style="width:100%">Log out</button></form>
+<p style="margin-top:.8rem"><a href="/home">Back to your dashboard</a></p></div>`
+    : `<div class="card" style="max-width:26rem"><h1>You're logged out</h1><p><a class="btn" href="/login">Sign in</a></p></div>`;
+  return html(layout("Log out", body));
 }
 
 /** Only same-site form posts are accepted (cookies are SameSite=Lax as well). */
@@ -389,7 +399,7 @@ ${url.searchParams.get("lastadmin") ? `<div class="notice" role="alert" style="b
     ${user.role === "employer" ? `<a class="btn ghost" href="/employer">Employer dashboard</a>` : `<a class="btn ghost" href="/profile/${user.userId}">Edit my profile</a>`}
     <a class="btn ghost" href="/account/export">Download my data (JSON)</a>
     ${user.admin ? `<a class="btn ghost" href="/campfire">Program overview</a><a class="btn ghost" href="/admin/accounts">Manage accounts</a>` : ""}
-    <form method="post" action="/logout" style="margin-top:.8rem"><button class="btn ghost" type="submit">Sign out</button></form>
+    <form method="post" action="/logout" style="margin-top:.8rem"><button class="btn ghost" type="submit">Log out</button></form>
   </div>
 </div>
 <div class="card" style="margin-top:1rem;border-color:#f5c2bd">

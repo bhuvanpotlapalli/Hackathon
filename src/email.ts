@@ -176,6 +176,20 @@ export const mail = {
     text: `Hi ${first(name)},\n\n${org} just posted "${title}" and it matches the path you picked.\n\nSee the posting and your fit: ${href}`,
   }),
 
+  newPair: (to: string, name: string, partner: string, asMentor: boolean, href: string): Mail => ({
+    to,
+    subject: asMentor ? `${first(partner)} chose you as their mentor` : `You're paired with ${first(partner)}`,
+    text: asMentor
+      ? `Hi ${first(name)},\n\n${partner} picked you as their mentor on TechWomenAZ. Say hi in your pair chat and book your first 20 minutes.\n\nYour pair page: ${href}`
+      : `Hi ${first(name)},\n\nYou and ${partner} are now a mentoring pair. Say hi in your pair chat and book your first 20 minutes.\n\nYour pair page: ${href}`,
+  }),
+
+  pairEnded: (to: string, name: string, partner: string, href: string): Mail => ({
+    to,
+    subject: `Your mentorship with ${first(partner)} has ended`,
+    text: `Hi ${first(name)},\n\nYour mentoring pair with ${partner} was closed. Your meeting history is kept. You can find a new match any time: ${href}`,
+  }),
+
   newMember: (to: string, name: string, member: string, email: string, what: string, href: string): Mail => ({
     to,
     subject: `New ${what} account: ${member}`,

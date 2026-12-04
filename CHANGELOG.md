@@ -6,6 +6,15 @@ All work done to turn the hackathon demo into a site a company can run. Live at
 Scope: 8 commits, 21 files, +2,211 / −925 lines, starting from the demo build
 (`5c8d6bb`) and ending at `9d3980b`.
 
+## 2026-12-04: polish, fixes and tests
+
+- **Log out** button in the top bar (next to settings), on the dashboard and on `/account`; `/logout` also works as a page. Logging out lands on the sign-in page with a notice.
+- **Matching, end to end:** mentors now see their current mentees with links to the pair page and messages, how many spots are open, and fitting mentees (excluding ones already paired) with profile and message links. Both people get an email when a pair is made. A notice explains when a mentor filled up between loading matches and choosing. Employer contacts can no longer be chosen as mentors by a hand-made form post.
+- **End a mentorship:** either person (or an admin) can end a pair from the pair page. It frees the mentor's spot, leaves both dashboards, keeps the history, and lets the mentee match again.
+- **Security:** meeting video links booked from the pair page must be `http(s)` (a `javascript:` link could run in the other person's browser); only admins and the posting employer see which students fit a posting; a member can only ask ember "why" about their own matches; the opportunity "see fit for" picker no longer lists every student to every member.
+- **Fixes:** "Message us" on organization pages pointed at a route that didn't exist (404); buttons for actions a member isn't allowed to do (post an opportunity, create an organization, share or build a course, another member's matches) are hidden; the "Best match" badge floated to the top of the page; the phone nav pushed the theme button off-screen; deleting an account now removes both sides of its conversations.
+- **Tests:** 27 integration tests (`npx vitest run`) covering the flows above plus a crawl of every page as every role.
+
 | Commit | What it did |
 | --- | --- |
 | `5c8d6bb` | Direct messages, month calendar, demo identity switcher |

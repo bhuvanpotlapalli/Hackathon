@@ -87,7 +87,9 @@ function courseCard(c: Course, extra = ""): string {
 }
 
 // ---------------------------------------------------------------- /courses
-export async function coursesPage(env: Env, url: URL): Promise<Response> {
+export async function coursesPage(env: Env, url: URL, user: { role: string; admin: boolean; profileRole: string }): Promise<Response> {
+  const canShare = user.admin || user.role === "mentor" || user.role === "employer";
+  const canBuild = user.admin || user.role === "mentor";
   const all = await listCourses(env.DB);
   const q = url.searchParams;
   const career = q.get("career") ?? "";
@@ -123,13 +125,13 @@ export async function coursesPage(env: Env, url: URL): Promise<Response> {
     `<div><label for="f-${name}">${label}</label><select id="f-${name}" name="${name}" onchange="this.form.submit()"><option value="">Any</option>${list.map((x) => `<option${x === v ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></div>`;
   const body = `
 ${q.get("added") ? `<div class="notice">Course added. Students can find it now.</div>` : ""}
-<div class="banner"><div class="row" style="justify-content:space-between;position:relative;z-index:1"><h1>Courses</h1><a class="btn" href="/courses/new">Share a course</a></div>
+<div class="banner"><div class="row" style="justify-content:space-between;position:relative;z-index:1"><h1>Courses</h1>${canShare ? `<a class="btn" href="/courses/new">Share a course</a>` : ""}</div>
 <p>Shared by mentors and employers. Filter to what fits your goal.</p></div>
 ${coursesTabs("library")}
 <div class="actions3">
   <a class="card act" href="#list"><b>Take a course</b><span>Pick one below, open it, and tick off lessons as you go.</span></a>
-  <a class="card act" href="/courses/new"><b>Share a course</b><span>Mentors and employers: add a course with filter tags.</span></a>
-  <a class="card act" href="/courses/personal"><b>Build one with ember</b><span>Mentors: ember writes a course for one mentee.</span></a>
+  ${canShare ? `<a class="card act" href="/courses/new"><b>Share a course</b><span>Mentors and employers: add a course with filter tags.</span></a>` : `<a class="card act" href="/opportunities"><b>See what they unlock</b><span>Internships and jobs that ask for the courses you take.</span></a>`}
+  ${canBuild ? `<a class="card act" href="/courses/personal"><b>Build one with ember</b><span>Mentors: ember writes a course for one mentee.</span></a>` : `<a class="card act" href="/courses/personal"><b>Your personal courses</b><span>Courses your mentor built for you with ember.</span></a>`}
 </div>
 <form method="get" class="card filters">
   <div class="fgrid">

@@ -8,11 +8,12 @@ Live: https://fortfein.firebytehack.workers.dev
 
 ## What members get
 
-- **Accounts.** Email + password, server-side sessions, password changes, and one-time reset links issued by an admin.
+- **Accounts.** Email + password, server-side sessions, password changes, one-time reset links issued by an admin, and a Log out button in the top bar, on the dashboard and on `/account`.
 - **Coursework matching.** Mentees list the courses they're taking, mentors list what they've taken or teach. Top 3 mentors, ranked by shared courses, path, goals, schedule, format, capacity and shared interests.
 - **The flame.** Every pair has a flame. Logging a meeting grows it; silence fades it.
   `heat = clamp(100 − 4 × days since last meeting + 5 × weekly streak, 0, 100)` → Blazing / Glowing / Flickering / Embers.
-- **Pairs.** Goals, AI-suggested (or starter) milestones, meeting log with confidence tracking, a private pair chat, and meetings that export to Google/Apple/Outlook with one click.
+- **Pairs.** Mentees choose a mentor from their matches; both people get an email and see the pair on their dashboard. Mentors see their mentees, open spots and mentees who fit on `/mentor/:id`. Either person can end a pair, which frees the mentor's spot and keeps the history.
+- **Pair pages.** Goals, AI-suggested (or starter) milestones, meeting log with confidence tracking, a private pair chat, and meetings that export to Google/Apple/Outlook with one click.
 - **Messages.** Private conversations between any two members, plus a message to the program team from an opportunity.
 - **Calendar.** Month view of your meetings and the meetings that fed your flame, with a booking form either person can use.
 - **Opportunities.** Program staff post internships, jobs and mentorship programs with the coursework they want; each student sees their fit and matched students are listed for staff.
@@ -50,7 +51,7 @@ npx wrangler deploy
 Set `ADMIN_EMAIL` in `wrangler.jsonc` to the program lead's email before deploying. Tables are created on the
 first request; there is no demo data — the site starts empty.
 
-Local tests: `npx vitest run` (home page and `/health`). Type-check: `npx tsc --noEmit`.
+Local tests: `npx vitest run` (27 integration tests against the real Worker and a local D1: the full mentor–mentee matching flow, capacity, ending a pair, log out, meetings, messages, opportunities, employer approval, account export and deletion, and a crawl of every page as every role). Type-check: `npx tsc --noEmit`.
 
 ## Operations
 

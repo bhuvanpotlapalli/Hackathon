@@ -97,7 +97,7 @@ export async function pendingPage(env: Env, user: Me): Promise<Response> {
   <p>We emailed the team that <b>${esc(user.name)}</b> (${esc(user.email)}) signed up for <b>${esc(org)}</b>. Once they approve it you can:</p>
   <ul class="muted"><li>post roles and prep courses under your organization,</li><li>see which students fit each posting,</li><li>message those students directly.</li></ul>
   <p class="muted">You will get an email the moment you are approved. Asking the team to hurry it along is fine too.</p>
-  <div class="row"><a class="btn ghost" href="/account">Your account</a><form method="post" action="/logout"><button class="btn ghost" type="submit">Sign out</button></form></div>
+  <div class="row"><a class="btn ghost" href="/account">Your account</a><form method="post" action="/logout"><button class="btn ghost" type="submit">Log out</button></form></div>
 </div>`;
   return html(layout("Waiting for approval", body, "/employer"));
 }
