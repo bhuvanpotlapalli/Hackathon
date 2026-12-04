@@ -56,11 +56,14 @@ async function route(request: Request, env: Env): Promise<Response> {
             ? "Password saved. Sign in with your new password."
             : url.searchParams.get("deleted")
               ? "Your account and its data were deleted. Sorry to see you go."
-              : "",
+              : url.searchParams.get("out")
+                ? "You're logged out."
+                : "",
         );
       if (path === "/signup") return auth.signupPage();
       if (path === "/reset") return auth.resetForm(request, env, url);
       if (path === "/forgot") return auth.forgotPage();
+      if (path === "/logout") return auth.logoutPage(user);
     }
     if (method === "POST") {
       if (path === "/login") return auth.loginSubmit(request, env);
@@ -168,6 +171,10 @@ async function route(request: Request, env: Env): Promise<Response> {
       if ((r = m(/^\/pair\/(\d+)\/log$/))) {
         const pairId = +r[1];
         return admin || (await pairBelongsTo(env, user.userId, pairId)) ? pages.logMeeting(request, env, pairId) : auth.forbidden();
+      }
+      if ((r = m(/^\/pair\/(\d+)\/end$/))) {
+        const pairId = +r[1];
+        return admin || (await pairBelongsTo(env, user.userId, pairId)) ? pages.endPair(request, env, pairId, user) : auth.forbidden();
       }
       if ((r = m(/^\/pair\/(\d+)\/milestone\/(\d+)$/))) {
         const pairId = +r[1];

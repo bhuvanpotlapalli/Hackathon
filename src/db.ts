@@ -160,6 +160,7 @@ export interface PairRow {
   mentor_id: number;
   mentee_id: number;
   goal: string;
+  active: number;
   created_at: string;
   mentor_name: string;
   mentee_name: string;
@@ -170,7 +171,7 @@ export interface PairRow {
 }
 
 const PAIR_SELECT = `
-  SELECT p.id, p.mentor_id, p.mentee_id, p.goal, p.created_at,
+  SELECT p.id, p.mentor_id, p.mentee_id, p.goal, p.active, p.created_at,
          m.name AS mentor_name, m.headline AS mentor_headline,
          e.name AS mentee_name, e.headline AS mentee_headline,
          e.career AS career, e.confidence AS start_confidence
@@ -193,12 +194,12 @@ export async function listMentors(db: D1Database) {
 }
 
 export async function mentorIdsForMentee(db: D1Database, menteeId: number): Promise<Set<number>> {
-  const { results } = await db.prepare(`SELECT mentor_id FROM pairs WHERE mentee_id = ?`).bind(menteeId).all<{ mentor_id: number }>();
+  const { results } = await db.prepare(`SELECT mentor_id FROM pairs WHERE mentee_id = ? AND active = 1`).bind(menteeId).all<{ mentor_id: number }>();
   return new Set(results.map((r) => r.mentor_id));
 }
 
 export async function listMenteePairs(db: D1Database, menteeId: number) {
-  const { results } = await db.prepare(`${PAIR_SELECT} WHERE p.mentee_id = ?`).bind(menteeId).all<PairRow>();
+  const { results } = await db.prepare(`${PAIR_SELECT} WHERE p.mentee_id = ? AND p.active = 1`).bind(menteeId).all<PairRow>();
   return results;
 }
 
@@ -334,7 +335,7 @@ export async function deleteAccount(db: D1Database, accountId: number): Promise<
     db.prepare(`DELETE FROM personal_courses WHERE mentor_id = ? OR mentee_id = ?`).bind(userId, userId),
     db.prepare(`DELETE FROM courses WHERE account_id = ?`).bind(accountId),
     db.prepare(`DELETE FROM opportunities WHERE account_id = ?`).bind(accountId),
-    db.prepare(`DELETE FROM dm_messages WHERE sender_key = ?`).bind(`u:${userId}`),
+    db.prepare(`DELETE FROM dm_messages WHERE sender_key = ? OR thread_id IN (SELECT id FROM dm_threads WHERE a_key = ? OR b_key = ?)`).bind(`u:${userId}`, `u:${userId}`, `u:${userId}`),
     db.prepare(`DELETE FROM dm_threads WHERE a_key = ? OR b_key = ?`).bind(`u:${userId}`, `u:${userId}`),
     db.prepare(`DELETE FROM password_resets WHERE account_id = ?`).bind(accountId),
     db.prepare(`DELETE FROM sessions WHERE account_id = ?`).bind(accountId),
@@ -348,4 +349,21 @@ export async function deleteAccount(db: D1Database, accountId: number): Promise<
 export async function listMentees(db: D1Database) {
   const { results } = await db.prepare(`SELECT * FROM users WHERE role = 'mentee' ORDER BY name`).all<User>();
   return results;
+}
+
+/** Active pairs where this member is the mentor. */
+export async function listMentorPairs(db: D1Database, mentorId: number) {
+  const { results } = await db.prepare(`${PAIR_SELECT} WHERE p.mentor_id = ? AND p.active = 1 ORDER BY p.id`).bind(mentorId).all<PairRow>();
+  return results;
+}
+
+/** True when this profile row belongs to an employer contact (they keep a mentor-shaped row). */
+export async function isEmployerUser(db: D1Database, userId: number): Promise<boolean> {
+  const row = await db.prepare(`SELECT 1 AS x FROM accounts WHERE user_id = ? AND org_id IS NOT NULL`).bind(userId).first<{ x: number }>();
+  return !!row;
+}
+
+/** Ends a pair: it stops counting against the mentor's capacity and leaves the dashboards. History is kept. */
+export function endPair(db: D1Database, pairId: number) {
+  return db.prepare(`UPDATE pairs SET active = 0 WHERE id = ?`).bind(pairId).run();
 }
