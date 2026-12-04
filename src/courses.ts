@@ -162,7 +162,7 @@ ${url.searchParams.get("missing") ? `<div class="notice" role="alert" style="bac
 <form method="post" action="/courses" class="card">
   <div class="two">
     ${asMentor
-      ? `<div><label>Publishing as</label><input value="${esc(user!.name)}" disabled></div><input type="hidden" name="author" value="${esc(user!.name)}">`
+      ? `<div><label for="pubas">Publishing as</label><input id="pubas" value="${esc(user!.name)}" disabled></div><input type="hidden" name="author" value="${esc(user!.name)}">`
       : `<div><label for="author_kind">I'm a</label><select id="author_kind" name="author_kind">${options(AUTHOR_KINDS, oppId || orgName ? "Employer" : "Mentor")}</select></div>
     <div><label for="author">Your name or organization</label><input id="author" name="author" required maxlength="80" value="${esc(orgName)}"></div>`}
     <div><label for="title">Course title</label><input id="title" name="title" required maxlength="120" placeholder="e.g. SQL for analysts"></div>

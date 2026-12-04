@@ -137,7 +137,7 @@ export async function home(env: Env, user: Me | null): Promise<Response> {
     <p class="eyebrow">03 · Learn</p>
     <h2 class="big">Learn</h2>
     <p class="line">Courses from mentors and employers, filtered to your goal.</p>
-    <div class="tagcloud" aria-hidden="true">${["#user research", "#sql databases", "#network security", "#figma", "#java", "#statistics", "#cad modeling", "#circuit analysis", "#linux administration", "#interview prep"]
+    <div class="tagcloud" role="group" aria-label="Popular course topics">${["#user research", "#sql databases", "#network security", "#figma", "#java", "#statistics", "#cad modeling", "#circuit analysis", "#linux administration", "#interview prep"]
       .map((t, i) => `<a href="/courses?tag=${encodeURIComponent(t.slice(1))}" style="--i:${i}">${t}</a>`)
       .join("")}</div>
     <a class="btn ghost" href="/courses" style="margin-top:1.4rem">Browse courses</a>

@@ -6,6 +6,15 @@ All work done to turn the hackathon demo into a site a company can run. Live at
 Scope: 8 commits, 21 files, +2,211 / −925 lines, starting from the demo build
 (`5c8d6bb`) and ending at `9d3980b`.
 
+## 2026-12-04: legal pages, privacy and accessibility
+
+- **Legal pages:** privacy policy (`/privacy`), terms of use (`/terms`) and cookie policy (`/cookies`), written from what the code does, linked from every footer and from sign-up. Business details are set in `src/legal.ts`; missing ones show as "to be added". Template, not legal advice.
+- **No data to Google:** the Space Grotesk font is now served by the Worker instead of Google Fonts, and the CSP allows no outside hosts.
+- **Cookie consent:** audited every cookie and storage key. Only the sign-in cookie and on-device preferences exist, so no banner is required; documented on `/cookies`.
+- **Consent and minimization:** sign-up requires agreeing to the terms and privacy policy (version and time stored and exported); employers are no longer asked for school, schedule or courses, and only mentees are asked for confidence and degree status (both optional).
+- **Accessibility:** WCAG AA contrast (darker orange for text and buttons), skip link, focus ring, missing label and hidden-link fixes. axe-core: 0 violations on 68 page/theme checks, down from 48 failing.
+- **Tests:** 10 new compliance tests (37 total). Full review in `docs/COMPLIANCE.md`.
+
 ## 2026-12-04: polish, fixes and tests
 
 - **Log out** button in the top bar (next to settings), on the dashboard and on `/account`; `/logout` also works as a page. Logging out lands on the sign-in page with a notice.

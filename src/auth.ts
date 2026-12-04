@@ -4,6 +4,7 @@ import * as db from "./db";
 import { adminPeople, appUrl, mail, mailConfigured, sendMail, sendMails } from "./email";
 import { ALL_PATHS, AREAS, AVAILABILITY, FORMATS, clamp, normCareer } from "./logic";
 import { esc, html, layout, options } from "./ui";
+import { TERMS_VERSION } from "./legal";
 
 export interface Env {
   DB: D1Database;
@@ -175,8 +176,8 @@ export function secure(res: Response): Response {
   h.set(
     "content-security-policy",
     "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; " +
-      "img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-      "font-src 'self' https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; connect-src 'self'",
+      "img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
+      "font-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self'",
   );
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
 }
@@ -249,22 +250,25 @@ ${error ? `<div class="notice" role="alert" style="background:#fdecea;border-col
   </div>
   <p class="muted" id="pwhint" style="font-size:.85rem;margin:.3rem 0 0">At least ${MIN_PASSWORD} characters. We never email you your password.</p>
   <div class="two">
-    <div><label for="career">Career path</label><select id="career" name="career">${options(ALL_PATHS, form.career ?? "")}</select></div>
-    <div><label for="headline" id="headlineLabel">Where you are now</label><input id="headline" name="headline" maxlength="120" value="${esc(form.headline ?? "")}" placeholder="e.g. ASU junior, Graphic Design"></div>
-    <div><label for="school">School or program</label><input id="school" name="school" maxlength="120" value="${esc(form.school ?? "")}"></div>
-    <div><label for="availability">Availability</label><select id="availability" name="availability">${options(AVAILABILITY)}</select></div>
-    <div><label for="format">Meeting format</label><select id="format" name="format">${options(FORMATS, "Both")}</select></div>
+    <div class="not-employer"><label for="career">Career path</label><select id="career" name="career">${options(ALL_PATHS, form.career ?? "")}</select></div>
+    <div><label for="headline"><span id="headlineLabel">Where you are now</span> <span class="muted">(optional)</span></label><input id="headline" name="headline" maxlength="120" value="${esc(form.headline ?? "")}" placeholder="e.g. ASU junior, Graphic Design"></div>
+    <div class="not-employer"><label for="school">School or program <span class="muted">(optional)</span></label><input id="school" name="school" maxlength="120" value="${esc(form.school ?? "")}"></div>
+    <div class="not-employer"><label for="availability">Availability</label><select id="availability" name="availability">${options(AVAILABILITY)}</select></div>
+    <div class="not-employer"><label for="format">Meeting format</label><select id="format" name="format">${options(FORMATS, "Both")}</select></div>
     <div><label for="area">Area</label><select id="area" name="area">${options(AREAS)}</select></div>
     <div id="capBox" style="display:none"><label for="capacity">Mentees you can take</label><input id="capacity" name="capacity" type="number" min="1" max="20" value="2"></div>
-    <div><label for="confidence">Confidence about your tech career (1-10)</label><input id="confidence" name="confidence" type="number" min="1" max="10" value="5"></div>
+    <div class="mentee-only"><label for="confidence">Confidence about your tech career, 1 to 10 <span class="muted">(optional)</span></label><input id="confidence" name="confidence" type="number" min="1" max="10" placeholder="e.g. 5" aria-describedby="confhint"><p class="muted" id="confhint" style="font-size:.85rem;margin:.3rem 0 0">Only used, anonymously and combined with others, to show how the program helps.</p></div>
   </div>
+  <div class="not-employer">
   <label for="courses" id="coursesLabel">Courses you're taking or have taken</label>
   <input id="courses" name="courses" maxlength="400" required placeholder="Separate with commas: Intro to UX Design, Statistics, SQL Databases" value="${esc(form.courses ?? "")}">
   <label for="goal" id="goalLabel">Your main goal</label>
   <input id="goal" name="goal" maxlength="200" required value="${esc(form.goal ?? "")}" placeholder="e.g. Land a UX internship by May">
-  <label class="check" style="margin-top:.8rem"><input type="checkbox" name="no_degree" value="1"> I don't have a tech degree</label>
-  <label class="check"><input type="checkbox" name="adult" value="1" required> I'm 18 or older and in college or beyond</label>
-  <label class="check"><input type="checkbox" name="consent" value="1" required> I agree that TechWomenAZ can store my answers to run the program and report combined, anonymous results</label>
+  </div>
+  <label class="check mentee-only" style="margin-top:.8rem"><input type="checkbox" name="no_degree" value="1"> I don't have a tech degree <span class="muted">&nbsp;(optional)</span></label>
+  <label class="check" style="margin-top:.8rem"><input type="checkbox" name="adult" value="1" required> <span id="adultText">I'm 18 or older and in college or beyond</span></label>
+  <label class="check consent"><input type="checkbox" name="consent" value="1" required aria-describedby="consentNote"> <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of use</a> and have read the <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a>, including who can see my profile.</span></label>
+  <p class="muted" id="consentNote" style="font-size:.85rem;margin:.3rem 0 0">TechWomenAZ stores your answers to run the program and only ever reports combined, anonymous results. You can download or delete your data at any time from your account page. Links open in a new tab.</p>
   <button class="btn" type="submit" style="margin-top:1rem">Create account</button>
   <p class="muted" style="font-size:.9rem;margin-top:.6rem">Already have an account? <a href="/login">Sign in</a></p>
 </form>
@@ -273,6 +277,9 @@ function roleChange(){var r=document.querySelector('input[name=role]:checked').v
 document.getElementById('capBox').style.display=m?'block':'none';
 document.getElementById('employerBox').style.display=e?'block':'none';
 document.getElementById('courses').required=!e;document.getElementById('goal').required=!e;
+[].forEach.call(document.querySelectorAll('.not-employer'),function(x){x.style.display=e?'none':''});
+[].forEach.call(document.querySelectorAll('.mentee-only'),function(x){x.style.display=r==='mentee'?'':'none'});
+document.getElementById('adultText').textContent=e?"I'm 18 or older and authorized to act for this organization":"I'm 18 or older and in college or beyond";
 document.getElementById('coursesLabel').textContent=e?'Coursework you want students to have (optional)':m?'Courses you have taken or teach':'Courses you are taking or have taken';
 document.getElementById('goalLabel').textContent=e?'What you are hiring for (optional)':m?'What you can help with':'Your main goal';
 document.getElementById('headlineLabel').textContent=e?'Your title':'Where you are now';}
@@ -325,15 +332,16 @@ export async function signupSubmit(req: Request, env: Env): Promise<Response> {
     // Employer contacts keep a mentor-shaped profile row so they can message students and appear in the directory.
     role: employer ? "mentor" : role === "mentor" ? "mentor" : "mentee",
     career: normCareer(form.career),
-    no_degree: f.get("no_degree") ? 1 : 0,
+    // Data minimization: each role only stores the fields it is asked for.
+    no_degree: role === "mentee" && f.get("no_degree") ? 1 : 0,
     goal: employer ? `Hiring for ${orgName}` : goal,
     headline: form.headline,
     courses: employer ? "" : courses,
-    school: form.school,
+    school: employer ? "" : form.school,
     availability: AVAILABILITY.includes(field(f, "availability", 40)) ? field(f, "availability", 40) : AVAILABILITY[0],
     format: FORMATS.includes(field(f, "format", 20)) ? field(f, "format", 20) : "Both",
     area,
-    confidence: employer ? 5 : clamp(parseInt(field(f, "confidence", 2), 10) || 5, 1, 10),
+    confidence: role !== "mentee" ? 5 : clamp(parseInt(field(f, "confidence", 2), 10) || 5, 1, 10),
     capacity: role === "mentor" ? clamp(parseInt(field(f, "capacity", 2), 10) || 2, 1, 20) : 0,
   });
   let orgId: number | null = null;
@@ -351,8 +359,8 @@ export async function signupSubmit(req: Request, env: Env): Promise<Response> {
   // The very first account bootstraps the program even if it is an employer contact, so a fresh
   // install always has someone who can administer it.
   const admin = allowed.includes(email) || !others || others.n === 0;
-  const row = await env.DB.prepare(`INSERT INTO accounts (user_id, email, pass_hash, role, org_id, approved, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`)
-    .bind(userId, email, await hashPassword(password), admin ? "admin" : "member", orgId, employer && !admin ? 0 : 1, new Date().toISOString())
+  const row = await env.DB.prepare(`INSERT INTO accounts (user_id, email, pass_hash, role, org_id, approved, created_at, terms_version, terms_accepted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
+    .bind(userId, email, await hashPassword(password), admin ? "admin" : "member", orgId, employer && !admin ? 0 : 1, new Date().toISOString(), TERMS_VERSION, new Date().toISOString())
     .first<{ id: number }>();
   const res = await startSession(env, row!.id);
   // Welcome the member and tell the program team who joined. Both are best effort.
@@ -601,7 +609,7 @@ export async function exportAccount(req: Request, env: Env): Promise<Response> {
   type Row = Record<string, unknown>;
   const rows = <T = Row>(r: D1Result<T>) => (r.results ?? []) as T[];
   const [account, profile, pairs, threads, courses, personal, org] = await Promise.all([
-    env.DB.prepare(`SELECT email, role, org_id, created_at FROM accounts WHERE id = ?`).bind(user.accountId).first<Row>(),
+    env.DB.prepare(`SELECT email, role, org_id, created_at, terms_version, terms_accepted_at FROM accounts WHERE id = ?`).bind(user.accountId).first<Row>(),
     env.DB.prepare(`SELECT * FROM users WHERE id = ?`).bind(user.userId).first<Row>(),
     env.DB.prepare(
       `SELECT p.id, p.goal, p.active, p.created_at, p.mentor_id, p.mentee_id, m.name AS mentor_name, e.name AS mentee_name
