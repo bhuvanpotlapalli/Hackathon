@@ -131,11 +131,11 @@ async function route(request: Request, env: Env): Promise<Response> {
         return social.apiMessages(request, env, pairId, user);
       }
       if ((r = m(/^\/profile\/(\d+)$/))) return social.profilePage(env, +r[1], url, user);
-      if (path === "/orgs") return social.orgsPage(env, url);
+      if (path === "/orgs") return social.orgsPage(env, url, user);
       if (path === "/orgs/new") return admin ? social.orgForm(url) : auth.forbidden();
       if (path === "/org") return social.orgByName(env, url);
-      if ((r = m(/^\/orgs\/(\d+)$/))) return social.orgPage(env, +r[1], url);
-      if (path === "/courses") return courses.coursesPage(env, url);
+      if ((r = m(/^\/orgs\/(\d+)$/))) return social.orgPage(env, +r[1], url, user);
+      if (path === "/courses") return courses.coursesPage(env, url, user);
       if (path === "/courses/new") {
         if (user.role === "employer") {
           const org = await employer.orgFor(env, user.orgId);
@@ -147,10 +147,10 @@ async function route(request: Request, env: Env): Promise<Response> {
       if ((r = m(/^\/courses\/personal\/(\d+)$/))) return personal.personalDetail(env, +r[1], url, user);
       if ((r = m(/^\/courses\/(\d+)$/))) return courses.courseDetail(env, +r[1]);
       if ((r = m(/^\/api\/opp-courses\/(\d+)$/))) return courses.apiOppCourses(env, +r[1]);
-      if (path === "/opportunities") return pages.opportunities(env, url);
+      if (path === "/opportunities") return pages.opportunities(env, url, user);
       if (path === "/opportunities/new") return admin ? pages.oppForm(url) : auth.forbidden();
-      if ((r = m(/^\/opportunities\/(\d+)$/))) return pages.oppDetail(env, +r[1], url);
-      if (path === "/api/why") return pages.apiWhy(env, url);
+      if ((r = m(/^\/opportunities\/(\d+)$/))) return pages.oppDetail(env, +r[1], url, user);
+      if (path === "/api/why") return pages.apiWhy(env, url, user);
       if (path === "/messages") return inbox.inboxPage(env, user, url);
       if ((r = m(/^\/messages\/u:(\d+)$/))) return inbox.threadPage(env, user, +r[1]);
       if ((r = m(/^\/api\/dm\/(\d+)$/))) return inbox.apiDm(request, env, user, +r[1]);

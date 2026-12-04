@@ -157,7 +157,7 @@ a.card:hover{transform:translateY(-2px);border-color:#d6c6b5;box-shadow:0 10px 2
 /* Match score ring */
 .ring{--p:0;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--ember) calc(var(--p)*1%),#f1e5d8 0);flex:none}
 .ring b{display:grid;place-items:center;width:50px;height:50px;border-radius:50%;background:#fff;font:700 1rem "Space Grotesk";color:var(--ink)}
-.topmatch{border-color:var(--ember)!important}
+.topmatch{border-color:var(--ember)!important;position:relative}
 .badge{position:absolute;top:-11px;left:16px;background:var(--ember);color:#fff;font:700 .72rem system-ui;letter-spacing:.04em;text-transform:uppercase;padding:.22rem .6rem;border-radius:6px}
 
 /* Page banners: plum ground, no stars */
@@ -219,6 +219,8 @@ input.hm-range{flex:1;-webkit-appearance:none;appearance:none;height:10px!import
 
 
 nav .s{display:none}
+/* Phones: brand and account buttons on the first row, page links on the second, so nothing is pushed off-screen. */
+@media (max-width:480px){nav{flex-wrap:wrap!important;row-gap:.15rem}nav .brand,nav .nav-tools{order:0}nav::after{content:"";order:1;flex-basis:100%;height:0}nav>a:not(.brand){order:2}}
 /* ================= Home journey: scenes that unbox as you scroll ================= */
 .scrollcue{display:flex;justify-content:center;margin:1.2rem 0 0}
 .scrollcue span{width:24px;height:38px;border:2px solid var(--muted);border-radius:14px;position:relative;opacity:.7}

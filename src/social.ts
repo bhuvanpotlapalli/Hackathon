@@ -46,9 +46,8 @@ ${url.searchParams.get("saved") ? `<div class="notice">Profile saved.</div>` : "
   ${u.experience ? `<p style="margin:.6rem 0 0;position:relative;z-index:1"><b>Experience:</b> ${esc(u.experience)}</p>` : ""}
   ${u.fun_facts ? `<p style="margin:.3rem 0 0;position:relative;z-index:1"><b>Fun facts:</b> ${esc(u.fun_facts)}</p>` : ""}
   <div class="row" style="margin-top:1rem;position:relative;z-index:1">
-    ${mentor ? `<a class="btn" href="/courses/personal?mentor=${u.id}">Build a course for a mentee</a>` : `<a class="btn" href="/matches/${u.id}">See my matches</a>`}
-    ${isMe ? `<span class="chip sage">This is you</span><a class="btn ghost onDark" href="/account">Account settings</a>` : `<a class="btn ghost onDark" href="/messages/u:${u.id}">Message ${first}</a>`}
-    <a class="btn ghost onDark" href="/calendar">My calendar</a>
+    ${isMe && user.role !== "employer" ? (mentor ? `<a class="btn" href="/mentor/${u.id}">My mentees</a><a class="btn ghost onDark" href="/courses/personal?mentor=${u.id}">Build a course for a mentee</a>` : `<a class="btn" href="/matches/${u.id}">See my matches</a>`) : ""}
+    ${isMe ? `<span class="chip sage">This is you</span><a class="btn ghost onDark" href="/account">Account settings</a><a class="btn ghost onDark" href="/calendar">My calendar</a>` : `<a class="btn" href="/messages/u:${u.id}">Message ${first}</a>`}
   </div>
   ${pairs.results.length ? `<div class="row" style="margin-top:.6rem;position:relative;z-index:1">${pairs.results.map((p) => `<a class="btn small ghost onDark" href="/pair/${p.id}#chat">Chat with ${esc((mentor ? p.mentee_name : p.mentor_name).split(" ")[0])}</a><a class="btn small ghost onDark" href="/calendar?pair=${p.id}#schedule">Book a meeting</a>`).join("")}</div>` : ""}
 </div>
@@ -232,7 +231,7 @@ export async function meetingsBlock(env: Env, pairId: number): Promise<string> {
             (m) => `<div class="mtg ${m.kind === "Virtual" ? "v" : "p"}">
     <div class="mtg-k">${m.kind === "Virtual" ? "Virtual" : "In person"}</div>
     <div class="mtg-b"><b>${esc(fmt(m.starts_at))}</b> · ${m.minutes} min${m.topic ? ` · ${esc(m.topic)}` : ""}<br>
-    <span class="muted">${m.kind === "Virtual" ? (m.link ? `<a href="${esc(m.link)}" target="_blank" rel="noopener">Join video call</a>` : "Video link to come") : esc(m.place || "Place to be decided")}</span></div>
+    <span class="muted">${m.kind === "Virtual" ? (/^https?:\/\//i.test(m.link) ? `<a href="${esc(m.link)}" target="_blank" rel="noopener">Join video call</a>` : "Video link to come") : esc(m.place || "Place to be decided")}</span></div>
     <div class="mtg-a"><a class="btn small ghost" href="/pair/${pairId}/meetings/${m.id}.ics">Add to calendar</a>
     <form method="post" action="/pair/${pairId}/meetings/${m.id}/cancel"><button class="btn small ghost" type="submit">Cancel</button></form></div>
   </div>`,
@@ -285,8 +284,9 @@ const whenLabel = (when: string): string => {
 };
 
 export async function meetingSubmit(req: Request, env: Env, pairId: number): Promise<Response> {
-  const pair = await env.DB.prepare(`SELECT id FROM pairs WHERE id = ?`).bind(pairId).first();
+  const pair = await env.DB.prepare(`SELECT id, active FROM pairs WHERE id = ?`).bind(pairId).first<{ id: number; active: number }>();
   if (!pair) return new Response("Pair not found", { status: 404 });
+  if (!pair.active) return new Response(null, { status: 303, headers: { location: `/pair/${pairId}` } });
   const f = await req.formData();
   const s = (k: string, max: number) => String(f.get(k) ?? "").trim().slice(0, max);
   const kind = s("kind", 20) === "In-person" ? "In-person" : "Virtual";
@@ -295,7 +295,9 @@ export async function meetingSubmit(req: Request, env: Env, pairId: number): Pro
   const toCalendar = s("back", 20) === "calendar";
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when))
     return new Response(null, { status: 303, headers: { location: toCalendar ? "/calendar?bad=1#schedule" : `/pair/${pairId}#meetings` } });
-  const link = s("link", 300);
+  // Only web links: a javascript: or data: URL here would run in the other person's browser.
+  const raw = s("link", 300);
+  const link = /^https?:\/\//i.test(raw) ? raw : "";
   const minutes = [20, 30, 45, 60].includes(parseInt(s("minutes", 3), 10)) ? parseInt(s("minutes", 3), 10) : 30;
   await addMeeting(env, pairId, { kind, when, minutes, link, place: s("place", 160), topic: s("topic", 120) });
   return new Response(null, {
@@ -379,13 +381,13 @@ async function orgData(env: Env, name: string) {
   return { opps: opps.results, courses: courses.results };
 }
 
-export async function orgsPage(env: Env, url: URL): Promise<Response> {
+export async function orgsPage(env: Env, url: URL, user: Me): Promise<Response> {
   const { results } = await env.DB.prepare(
     `SELECT o.*, (SELECT COUNT(*) FROM opportunities p WHERE p.org = o.name) AS n FROM orgs o ORDER BY n DESC, o.name`,
   ).all<Org & { n: number }>();
   const body = `
 ${url.searchParams.get("created") ? `<div class="notice">Organization profile created.</div>` : ""}
-<div class="banner"><div class="row" style="justify-content:space-between;position:relative;z-index:1"><h1>Organizations</h1><a class="btn" href="/orgs/new">Create an organization profile</a></div>
+<div class="banner"><div class="row" style="justify-content:space-between;position:relative;z-index:1"><h1>Organizations</h1>${user.admin ? `<a class="btn" href="/orgs/new">Create an organization profile</a>` : ""}</div>
 <p>Companies, nonprofits and schools that post opportunities and courses.</p></div>
 <div class="grid">${results
     .map(
@@ -395,17 +397,24 @@ ${url.searchParams.get("created") ? `<div class="notice">Organization profile cr
   return html(layout("Organizations", body, "/opportunities"));
 }
 
-export async function orgPage(env: Env, id: number, url: URL): Promise<Response> {
+export async function orgPage(env: Env, id: number, url: URL, user: Me): Promise<Response> {
   const o = await env.DB.prepare(`SELECT * FROM orgs WHERE id = ?`).bind(id).first<Org>();
   if (!o) return html(layout("Not found", `<div class="card"><h1>Organization not found</h1><p><a href="/orgs">All organizations</a></p></div>`), 404);
   const { opps, courses } = await orgData(env, o.name);
+  // "Message us" goes to the organization's employer contact, or to the program team when there is none.
+  const contact =
+    (await env.DB.prepare(`SELECT user_id FROM accounts WHERE org_id = ? AND approved = 1 ORDER BY id LIMIT 1`).bind(o.id).first<{ user_id: number }>()) ??
+    (await env.DB.prepare(`SELECT user_id FROM accounts WHERE role = 'admin' ORDER BY id LIMIT 1`).first<{ user_id: number }>());
+  const canMessage = contact && contact.user_id !== user.userId;
+  const canPost = user.admin;
+  const canCourse = user.admin || (user.role === "employer" && user.orgId === o.id);
   const body = `
 ${url.searchParams.get("created") ? `<div class="notice">Profile created. Post an opportunity or add a course next.</div>` : ""}
 <p><a href="/orgs">← All organizations</a></p>
 <div class="banner prof"><div class="row" style="gap:1rem;position:relative;z-index:1"><div class="pavatar">${esc(o.name.replace(/\(demo\)/, "").trim().slice(0, 1))}</div>
 <div><h1 style="margin:0">${esc(o.name)}</h1><p style="margin:.2rem 0 0">${esc(o.kind)}${o.area ? ` · ${esc(o.area)}` : ""}</p></div></div>
 <p style="margin-top:1rem;position:relative;z-index:1">${esc(o.about)}</p>
-<div class="row" style="position:relative;z-index:1;margin-top:.8rem"><a class="btn" href="/messages/o:${o.id}">Message us</a><a class="btn ghost onDark" href="/opportunities/new?org=${encodeURIComponent(o.name)}">Post an opportunity</a><a class="btn ghost onDark" href="/courses/new?org=${encodeURIComponent(o.name)}">Add a course</a>${/^https?:\/\//.test(o.website) ? `<a class="btn ghost onDark" href="${esc(o.website)}" target="_blank" rel="noopener">Website</a>` : ""}</div></div>
+<div class="row" style="position:relative;z-index:1;margin-top:.8rem">${canMessage ? `<a class="btn" href="/messages/u:${contact!.user_id}">Message us</a>` : ""}${canPost ? `<a class="btn ghost onDark" href="/opportunities/new?org=${encodeURIComponent(o.name)}">Post an opportunity</a>` : ""}${canCourse ? `<a class="btn ghost onDark" href="/courses/new?org=${encodeURIComponent(o.name)}">Add a course</a>` : ""}${/^https?:\/\//.test(o.website) ? `<a class="btn ghost onDark" href="${esc(o.website)}" target="_blank" rel="noopener">Website</a>` : ""}</div></div>
 <div class="two" style="align-items:start">
   <div class="card"><h2 style="font-size:1.2rem;margin-top:0">Opportunities (${opps.length})</h2>${
     opps.length ? opps.map((p) => `<p style="margin:.4rem 0"><a href="/opportunities/${p.id}"><b>${esc(p.title)}</b></a><br><span class="muted">${esc(p.kind)} · ${esc(p.career)}</span></p>`).join("") : `<p class="muted">No openings yet.</p>`

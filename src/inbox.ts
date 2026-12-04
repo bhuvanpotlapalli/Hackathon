@@ -362,7 +362,7 @@ ${url.searchParams.get("bad") ? `<div class="notice" role="alert" style="backgro
             (m) => `<div class="upitem"><div class="row" style="justify-content:space-between;gap:.4rem"><span class="chip ${m.kind === "Virtual" ? "plum" : "sage"}">${m.kind === "Virtual" ? "Virtual" : "In person"}</span><span class="muted" style="font-size:.82rem">${m.minutes} min</span></div>
         <b>${esc(new Date(`${m.starts_at}:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }))} · ${esc(hm(m.starts_at))}</b>
         <span style="font-size:.92rem">${esc(m.mentor_name)} + ${esc(m.mentee_name)}${m.topic ? ` · ${esc(m.topic)}` : ""}</span>
-        <span class="muted" style="font-size:.85rem">${m.kind === "Virtual" ? (m.link ? `<a href="${esc(m.link)}" target="_blank" rel="noopener">Join video call</a>` : "Video link to come") : esc(m.place || "Place to be decided")}</span>
+        <span class="muted" style="font-size:.85rem">${m.kind === "Virtual" ? (/^https?:\/\//i.test(m.link) ? `<a href="${esc(m.link)}" target="_blank" rel="noopener">Join video call</a>` : "Video link to come") : esc(m.place || "Place to be decided")}</span>
         <div class="row"><a class="btn small ghost" href="/pair/${m.pair_id}/meetings/${m.id}.ics">Add to calendar</a><a class="btn small ghost" href="/pair/${m.pair_id}#meetings">Pair page</a></div></div>`,
           )
           .join("")}</div>`
@@ -381,8 +381,8 @@ export async function calendarSchedule(req: Request, env: Env, user: Me): Promis
   const when = s("starts_at", 16);
   const pair =
     user.admin
-      ? await env.DB.prepare(`SELECT id FROM pairs WHERE id = ?`).bind(pairId).first<{ id: number }>()
-      : await env.DB.prepare(`SELECT id FROM pairs WHERE id = ? AND (mentor_id = ? OR mentee_id = ?)`).bind(pairId, user.userId, user.userId).first<{ id: number }>();
+      ? await env.DB.prepare(`SELECT id FROM pairs WHERE id = ? AND active = 1`).bind(pairId).first<{ id: number }>()
+      : await env.DB.prepare(`SELECT id FROM pairs WHERE id = ? AND active = 1 AND (mentor_id = ? OR mentee_id = ?)`).bind(pairId, user.userId, user.userId).first<{ id: number }>();
   if (!pair) return new Response(null, { status: 303, headers: { location: "/calendar?bad=1" } });
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when)) return new Response(null, { status: 303, headers: { location: `/calendar?bad=1#schedule` } });
   const link = s("link", 300);

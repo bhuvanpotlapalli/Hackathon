@@ -665,9 +665,15 @@ export async function nudge(env: Env, pairId: number): Promise<Response> {
 }
 
 // ---------------------------------------------------------------- Opportunities
-export async function opportunities(env: Env, url: URL): Promise<Response> {
-  const [opps, mentees] = await Promise.all([db.listOpportunities(env.DB), db.listMentees(env.DB)]);
-  const asId = parseInt(url.searchParams.get("as") ?? "", 10);
+export async function opportunities(env: Env, url: URL, user: Me): Promise<Response> {
+  const admin = user.admin;
+  const [opps, mentees] = await Promise.all([
+    db.listOpportunities(env.DB),
+    admin ? db.listMentees(env.DB) : user.profileRole === "mentee" ? db.getUser(env.DB, user.userId).then((u) => (u ? [u] : [])) : Promise.resolve([] as User[]),
+  ]);
+  // Mentees see their own fit by default; only program admins can look at another student's fit.
+  const asParam = url.searchParams.get("as");
+  const asId = asParam === null && !admin && user.profileRole === "mentee" ? user.userId : parseInt(asParam ?? "", 10);
   const as = mentees.find((m) => m.id === asId);
   const cards = as
     ? opps
@@ -677,12 +683,16 @@ export async function opportunities(env: Env, url: URL): Promise<Response> {
     : opps.map((o) => oppCard(o));
   const body = `
 ${url.searchParams.get("posted") ? `<div class="notice">Posted. We're matching it to students by coursework.</div>` : ""}
-<div class="banner"><div class="row" style="justify-content:space-between;position:relative;z-index:1"><h1>Opportunities</h1><div class="row"><a class="btn ghost onDark" href="/orgs">Organizations</a><a class="btn" href="/opportunities/new">Post an opportunity</a></div></div>
+<div class="banner"><div class="row" style="justify-content:space-between;position:relative;z-index:1"><h1>Opportunities</h1><div class="row"><a class="btn ghost onDark" href="/orgs">Organizations</a>${admin ? `<a class="btn" href="/opportunities/new">Post an opportunity</a>` : user.role === "employer" ? `<a class="btn" href="/employer/postings/new">Post a role</a>` : ""}</div></div>
 <p>Internships, jobs and programs, matched to the classes you've taken.</p></div>
-<form method="get" class="row card" style="margin-bottom:1rem"><label for="as" style="margin:0">See fit for</label>
+${
+  mentees.length
+    ? `<form method="get" class="row card" style="margin-bottom:1rem"><label for="as" style="margin:0">See fit for</label>
 <select id="as" name="as" style="max-width:260px" onchange="this.form.submit()"><option value="">Everyone</option>${mentees
-    .map((m) => `<option value="${m.id}"${m.id === asId ? " selected" : ""}>${esc(m.name)}</option>`)
-    .join("")}</select><noscript><button class="btn small">Go</button></noscript></form>
+        .map((m) => `<option value="${m.id}"${m.id === asId ? " selected" : ""}>${m.id === user.userId ? "Me" : esc(m.name)}</option>`)
+        .join("")}</select><noscript><button class="btn small">Go</button></noscript></form>`
+    : ""
+}
 <div class="grid">${cards.join("") || `<div class="card">No opportunities yet.</div>`}</div>`;
   return html(layout("Opportunities", body, "/opportunities"));
 }
@@ -740,11 +750,12 @@ export async function oppSubmit(req: Request, env: Env): Promise<Response> {
   return redirect(`/opportunities/${id}?posted=1`);
 }
 
-export async function oppDetail(env: Env, id: number, url: URL): Promise<Response> {
-  const opps = await db.listOpportunities(env.DB);
-  const o = opps.find((x) => x.id === id);
+export async function oppDetail(env: Env, id: number, url: URL, user: Me): Promise<Response> {
+  const o = await env.DB.prepare(`SELECT * FROM opportunities WHERE id = ?`).bind(id).first<import("./logic").Opportunity & { account_id: number | null }>();
   if (!o) return notFound("Opportunity");
-  const mentees = await db.listMentees(env.DB);
+  // Which students fit is shown to program staff and to the employer who posted it, never to other members.
+  const staff = user.admin || (user.role === "employer" && o.account_id === user.accountId);
+  const mentees = staff ? await db.listMentees(env.DB) : user.profileRole === "mentee" && user.role !== "employer" ? [await db.getUser(env.DB, user.userId)].filter((u): u is User => !!u) : [];
   const org = await env.DB.prepare(`SELECT id FROM orgs WHERE name = ?`).bind(o.org).first<{ id: number }>();
   const team = await env.DB.prepare(`SELECT user_id FROM accounts WHERE role = 'admin' ORDER BY id LIMIT 1`).first<{ user_id: number }>();
   const ranked = mentees
@@ -757,7 +768,17 @@ ${url.searchParams.get("posted") ? `<div class="notice">Posted. These students h
 <p><a href="/opportunities">← All opportunities</a></p>
 <div class="two" style="align-items:start">
   ${oppCard(o)}
-  <div class="card"><h2 style="font-size:1.2rem">Best-fit students (${ranked.length})</h2>
+  ${
+    !staff
+      ? `<div class="card"><h2 style="font-size:1.2rem">Your fit</h2>${
+          mentees[0]
+            ? (() => {
+                const r = oppScore(mentees[0], o);
+                return `<p class="score">${r.score}%</p>${chips(r.reasons, "sage")}${r.missing.length ? `<p class="muted" style="font-size:.9rem">To boost your fit: ${esc(r.missing.join(", "))}</p>` : ""}`;
+              })()
+            : `<p class="muted">Students see how their coursework fits this posting here.</p>`
+        }</div>`
+      : `<div class="card"><h2 style="font-size:1.2rem">Best-fit students (${ranked.length})</h2>
   <p class="muted" style="font-size:.9rem">Ranked by coursework coverage, career path and location. TechWomenAZ shares the posting with them, not their contact details.</p>
   ${
     ranked.length
@@ -769,7 +790,8 @@ ${url.searchParams.get("posted") ? `<div class="notice">Posted. These students h
           )
           .join("")
       : `<p class="muted">No students match yet. They'll appear as people join.</p>`
-  }</div>
+  }</div>`
+  }
 </div>
 <div class="card" style="margin-top:1rem"><h2 style="font-size:1.2rem;margin-top:0">Questions about this posting?</h2>
 <p class="muted" style="margin:.2rem 0 .7rem">Ask the program team about this posting. They answer here, and employers only see what you put on your profile.</p>
@@ -779,8 +801,10 @@ ${oppCoursesBlock(o.id)}`;
 }
 
 // ---------------------------------------------------------------- AI JSON endpoints
-export async function apiWhy(env: Env, url: URL): Promise<Response> {
-  const mentee = await db.getUser(env.DB, parseInt(url.searchParams.get("mentee") ?? "", 10) || 0);
+export async function apiWhy(env: Env, url: URL, user: Me): Promise<Response> {
+  const menteeId = parseInt(url.searchParams.get("mentee") ?? "", 10) || 0;
+  if (!user.admin && menteeId !== user.userId) return Response.json({ error: "not allowed" }, { status: 403 });
+  const mentee = await db.getUser(env.DB, menteeId);
   const mentor = await db.getUser(env.DB, parseInt(url.searchParams.get("mentor") ?? "", 10) || 0);
   if (!mentee || !mentor) return Response.json({ error: "not found" }, { status: 404 });
   const r = await ai.whyClick(env, mentee, mentor, matchScore(mentee, mentor, 0).courses);
