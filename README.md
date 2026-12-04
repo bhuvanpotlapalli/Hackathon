@@ -25,6 +25,11 @@ Live: https://fortfein.firebytehack.workers.dev
 
 ## Security and privacy
 
+- **Legal pages:** `/privacy`, `/terms` and `/cookies`, linked from every page's footer and from sign-up. Business details live in `BUSINESS` in `src/legal.ts`; empty ones show as "to be added". The texts are a template, not legal advice. See [docs/COMPLIANCE.md](docs/COMPLIANCE.md) for the full review.
+- **No third parties in the browser:** no analytics, trackers, embeds or outside fonts. The Space Grotesk font is served by the Worker (SIL OFL, `licenses/`). The only cookie is the sign-in session, so no consent banner is needed.
+- **Consent:** sign-up requires agreeing to the terms and privacy policy; the accepted version and time are stored on the account and included in the export. Each role is only asked for (and only stores) the fields it needs.
+- **Accessibility:** WCAG 2.2 AA colour contrast, skip link, visible focus and labelled controls; axe-core reports no violations on any page in light or dark mode.
+
 - Passwords are hashed with **PBKDF2-SHA256, 100,000 iterations** (WebCrypto) with a per-user salt; the comparison is constant-time.
 - Members can **download everything they have as JSON** from `/account` (`/account/export`) and then **delete their own account** (password plus a typed confirmation); admins can delete an account from `/admin/accounts`. Deletion removes the account, its pairs, check-ins, milestones, meetings, nudges, pair chat, direct messages, personal courses, postings and organization, sessions and reset tokens. The last remaining admin cannot be deleted.
 - Sessions are random 256-bit tokens stored **hashed** in D1, sent as `HttpOnly; Secure; SameSite=Lax` cookies, 30 days, and rotated out on password change/reset. Eight failed logins lock an account for 15 minutes.
@@ -51,7 +56,7 @@ npx wrangler deploy
 Set `ADMIN_EMAIL` in `wrangler.jsonc` to the program lead's email before deploying. Tables are created on the
 first request; there is no demo data — the site starts empty.
 
-Local tests: `npx vitest run` (27 integration tests against the real Worker and a local D1: the full mentor–mentee matching flow, capacity, ending a pair, log out, meetings, messages, opportunities, employer approval, account export and deletion, and a crawl of every page as every role). Type-check: `npx tsc --noEmit`.
+Local tests: `npx vitest run` (37 integration tests against the real Worker and a local D1: the full mentor–mentee matching flow, capacity, ending a pair, log out, meetings, messages, opportunities, employer approval, account export and deletion, and a crawl of every page as every role). Type-check: `npx tsc --noEmit`.
 
 ## Operations
 
@@ -87,7 +92,9 @@ Local tests: `npx vitest run` (27 integration tests against the real Worker and 
 | `src/personal.ts` | Personalized courses written by ember for one mentee |
 | `src/logic.ts` | Flame, match and opportunity-fit formulas, course library |
 | `src/ai.ts` | Workers AI calls, each with a timeout and a template fallback |
-| `src/ui.ts` | Layout, styles, light/dark theme, the CSS flame |
+| `src/ui.ts` | Layout, styles, light/dark theme, accessibility layer, the CSS flame |
+| `src/legal.ts` | Privacy policy, terms of use, cookie policy and the business details they use |
+| `src/font.ts` | Self-hosted Space Grotesk font |
 
 Stack: one Cloudflare Worker (TypeScript, no framework), Cloudflare D1, Resend for email, and Workers AI
 (`@cf/google/gemma-4-26b-a4b-it`) with template fallbacks. AI and email run only in the Worker.

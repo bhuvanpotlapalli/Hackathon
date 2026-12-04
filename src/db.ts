@@ -122,6 +122,9 @@ export function ensureDb(db: D1Database): Promise<void> {
       await db.prepare(`ALTER TABLE accounts ADD COLUMN approved INTEGER NOT NULL DEFAULT 1`).run().catch(() => {});
       await db.prepare(`ALTER TABLE opportunities ADD COLUMN account_id INTEGER`).run().catch(() => {});
       await db.prepare(`ALTER TABLE courses ADD COLUMN account_id INTEGER`).run().catch(() => {});
+      // Record which version of the terms and privacy policy each account agreed to, and when.
+      await db.prepare(`ALTER TABLE accounts ADD COLUMN terms_version TEXT NOT NULL DEFAULT ''`).run().catch(() => {});
+      await db.prepare(`ALTER TABLE accounts ADD COLUMN terms_accepted_at TEXT NOT NULL DEFAULT ''`).run().catch(() => {});
       // One-time cleanup: this deployment started as a hackathon demo with fictional people.
       // Remove those rows so the live program only ever contains real accounts.
       const purged = await db.prepare(`SELECT v FROM meta WHERE k = 'purge_demo_v1'`).first<{ v: string }>();

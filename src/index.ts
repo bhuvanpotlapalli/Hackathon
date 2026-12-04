@@ -2,6 +2,8 @@ import * as auth from "./auth";
 import * as courses from "./courses";
 import * as employer from "./employer";
 import * as inbox from "./inbox";
+import * as legal from "./legal";
+import { FONT_PATH, fontResponse } from "./font";
 import * as pages from "./pages";
 import * as personal from "./personal";
 import * as social from "./social";
@@ -33,6 +35,13 @@ async function route(request: Request, env: Env): Promise<Response> {
   const method = request.method;
 
   if (path === "/health") return Response.json({ ok: true, db: !!env.DB, ai: !!env.AI });
+  // Static, public and database-free: the self-hosted font and the legal pages.
+  if (method === "GET" || method === "HEAD") {
+    if (path === FONT_PATH) return fontResponse();
+    if (path === "/privacy" || path === "/privacy-policy") return legal.privacyPage();
+    if (path === "/terms" || path === "/terms-and-conditions") return legal.termsPage();
+    if (path === "/cookies" || path === "/cookie-policy") return legal.cookiesPage();
+  }
 
   if (!env.DB) {
     return html(layout("Setup needed", `<div class="card"><h1>Database not connected</h1><p>The D1 binding <code>DB</code> is missing from this deployment.</p></div>`), 500);

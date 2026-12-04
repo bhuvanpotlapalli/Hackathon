@@ -3,6 +3,8 @@ import { COURSE_CSS } from "./courses";
 import { PERSONAL_CSS } from "./personal";
 import { SOCIAL_CSS } from "./social";
 import { INBOX_CSS } from "./inbox";
+import { FONT_FACE, FONT_PATH } from "./font";
+import { BUSINESS, LEGAL_CSS } from "./legal";
 // Shared layout, styles, and small HTML helpers.
 
 import { STATUS_LABEL, type Flame, type Status } from "./logic";
@@ -439,6 +441,44 @@ html[data-go=zoom] main{animation-name:goZoom}
 @media (prefers-reduced-motion:reduce){html[data-go] main{animation:none}::view-transition-old(root){animation:none}}
 `;
 
+
+// Accessibility layer (WCAG 2.2 AA). Loaded last so it wins. The brand orange (#FF6B35) stays for
+// flames, rings and decoration; text, links and button fills use --ember-ink, a darker orange
+// with at least 4.5:1 contrast against white, sand and the light chips.
+const A11Y_CSS = `
+:root{--ember-ink:#b93d0d}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.skip{position:absolute;left:1rem;top:-4rem;z-index:20;background:#fff;color:#1f1729!important;padding:.7rem 1rem;border-radius:10px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.skip:focus{top:.6rem}
+main:focus{outline:none}
+:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}
+html[data-theme=dark] :focus-visible,nav :focus-visible,.banner :focus-visible,.sx :focus-visible{outline-color:#ffd166}
+a{color:var(--ember-ink)}
+.btn,.badge,.chip-btn.on,.chip-btn.on:hover,.av:not(.av2){background-color:var(--ember-ink)}
+.btn:hover{background-color:#9c330b}
+.btn.ghost{background:transparent;color:var(--ember-ink);border-color:var(--ember-ink)}
+.btn.ghost:hover{background:rgba(185,61,13,.08)}
+.btn.light{background:#fff;color:var(--plum)}
+.score,.hm-big,.chat-hint,.pct,.heatread b{color:var(--ember-ink)}
+.ocard small{color:inherit;opacity:.8}
+.sx-dark .ocard small,.sx-go .ocard small{color:#cbbfd6;opacity:1}
+footer{color:var(--muted)}
+footer p{margin:0 0 .4rem}
+footer .foot-links{display:flex;flex-wrap:wrap;justify-content:center;gap:.3rem 1.1rem}
+footer .foot-links a{color:var(--ember-ink);opacity:1;padding:.3rem 0;text-decoration:underline;background:none}
+:where(html[data-theme=dark]) a{color:#ff9466}
+html[data-theme=dark] footer .foot-links a{color:#ff9466}
+html[data-theme=dark] .btn.ghost{color:#ff9466;border-color:#ff9466}
+html[data-theme=dark] .score,html[data-theme=dark] .hm-big,html[data-theme=dark] .chat-hint{color:#ff9466}
+html[data-theme=dark] .app .sub,html[data-theme=dark] .app .bar{color:#b9abc4}
+html[data-theme=dark] button[style*="b3261e"],html[data-theme=dark] .btn[style*="b3261e"]{background:#b3261e!important;color:#fff}
+.act b,.cal .day.today .num,.clink:hover{color:var(--ember-ink)!important}
+.tag.on,.ctabs a.on,.mnum,.msg.mine .bub{background:var(--ember-ink)}
+.pavatar{background:radial-gradient(circle at 50% 65%,#c8501c,var(--ember-ink) 70%)}
+html[data-theme=dark] .act b,html[data-theme=dark] .cal .day.today .num,html[data-theme=dark] .clink:hover{color:#ff9466!important}
+@media (prefers-reduced-motion:reduce){.skip{transition:none}}
+`;
+
 export function layout(title: string, body: string, active = "", description = "TechWomenAZ mentorship: matched by coursework, kept going with a flame for every pair."): string {
   const link = (href: string, label: string) =>
     `<a href="${href}"${active === href ? ' aria-current="page"' : ""}>${label}</a>`;
@@ -447,15 +487,15 @@ export function layout(title: string, body: string, active = "", description = "
 <title>${esc(title)} · TechWomenAZ</title>
 <meta name="description" content="${esc(description)}">
 <link rel="icon" type="image/png" href="${FAVICON_PNG}"><link rel="apple-touch-icon" href="${LOGO_MARK}">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="preload" href="${FONT_PATH}" as="font" type="font/woff2" crossorigin>
 <script>try{var t=localStorage.getItem('theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;var g=sessionStorage.getItem('go');if(g){document.documentElement.dataset.go=g;sessionStorage.removeItem('go')}}catch(e){}</script>
-<style>${CSS}${COURSE_CSS}${PERSONAL_CSS}${SOCIAL_CSS}${INBOX_CSS}</style></head><body>
+<style>${FONT_FACE}${CSS}${COURSE_CSS}${PERSONAL_CSS}${SOCIAL_CSS}${INBOX_CSS}${LEGAL_CSS}${A11Y_CSS}</style></head><body>
+<a class="skip" href="#main">Skip to main content</a>
 <nav aria-label="Main"><a class="brand" href="/"><img class="logo" src="${LOGO_MARK}" alt="" width="30" height="30"> <span class="word">TechWomen<span class="accent">AZ</span></span></a>${link("/home", '<span class="l">Dashboard</span><span class="s">Home</span>')}${link("/opportunities", '<span class="l">Opportunities</span><span class="s">Jobs</span>')}${link("/courses", "Courses")}${link("/calendar", '<span class="l">Calendar</span><span class="s">Cal</span>')}${link("/messages", '<span class="l">Messages</span><span class="s">Inbox</span>')}${link("/admin/accounts", "Admin").replace("<a ", '<a id="adminTab" style="display:none" ')}<span class="nav-tools"><a class="me-chip" href="/login" id="meChip">Sign in</a><a class="icon-btn" href="/account" id="settingsBtn" title="Settings" aria-label="Settings and account" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a><form method="post" action="/logout" id="logoutForm" style="display:none;margin:0"><button class="icon-btn" type="submit" title="Log out" aria-label="Log out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button></form><button class="theme-btn" type="button" aria-label="Switch light or dark mode" onclick="toggleTheme()"><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button></span></nav>
 <script>(function(){fetch('/api/me',{headers:{accept:'application/json'}}).then(function(r){return r.json()}).then(function(d){if(!d.user)return;var a=document.getElementById('meChip'),g=document.getElementById('settingsBtn'),t=document.getElementById('adminTab');if(a)a.style.display='none';var lo=document.getElementById('logoutForm');if(lo)lo.style.display='block';if(t&&d.user.admin)t.style.display='';if(g){g.style.display='grid';g.title='Settings · '+d.user.name;g.setAttribute('aria-label','Settings and account for '+d.user.name)}}).catch(function(){})})();</script>
-<main>${body}</main>
+<main id="main" tabindex="-1">${body}</main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<footer>TechWomenAZ mentorship · <a href="/account">your account</a> · <a href="/">about the program</a></footer>
+<footer><p>© ${new Date().getFullYear()} TechWomenAZ · ${BUSINESS.state}, ${BUSINESS.country}</p><div class="foot-links" role="navigation" aria-label="Legal and account"><a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a><a href="/cookies">Cookie policy</a><a href="/account">Your account</a><a href="/">About the program</a></div></footer>
 <script>
 (function(){
   // Split text: wrap each word of [data-split] so it rises once on load (text stays in the HTML)
