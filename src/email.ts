@@ -50,8 +50,8 @@ function bodyHtml(mail: Mail): string {
   const url = mail.text.match(/https?:\/\/\S+/)?.[0];
   return `<!doctype html><html><body style="margin:0;background:#F8F3EE;font-family:Jost,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#2E2620">
 <div style="max-width:560px;margin:0 auto;padding:24px 20px">
-  <div style="background:#22395A;border-radius:16px;padding:20px 22px;color:#fff">
-    <div style="font-size:20px;font-weight:700">Tech<span style="color:#F6A766">Women</span>AZ</div>
+  <div style="background:#B84E10;border-radius:16px;padding:20px 22px;color:#fff">
+    <div style="font-size:20px;font-weight:700">Tech<span style="color:#FFE7D4">Women</span>AZ</div>
     <div style="opacity:.75;font-size:13px;margin-top:4px">Mentorship program</div>
   </div>
   <div style="background:#fff;border-radius:16px;padding:22px;margin-top:14px;border:1px solid #E1D2C7">

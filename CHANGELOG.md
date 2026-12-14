@@ -8,7 +8,7 @@ Scope: 8 commits, 21 files, +2,211 / −925 lines, starting from the demo build
 
 ## 2026-12-14: techwomenaz.org colour scheme
 
-- **Look:** the site now uses techwomenaz.org's palette: cream and blush backgrounds, sunset-orange headings and buttons, saguaro-navy accents and footer. Light top bar with small-caps links, pill buttons, blush page banners, and a desert-sunrise home page. Dark mode is navy instead of purple. Emails match.
+- **Look:** the site now uses techwomenaz.org's palette: cream and blush backgrounds, sunset-orange headings and buttons, deep rust accents and a blush footer (no navy). Light top bar with small-caps links, pill buttons, blush page banners, and a desert-sunrise home page. Dark mode is warm brown instead of purple. Emails match.
 - **Accessibility:** orange used for text and button fills is the site's deeper orange (white on #B84E10 is 5.1:1, darker still on blush banners); axe-core reports no contrast issues on the main pages in light and dark mode.
 - **Fix:** the home page's section dots no longer cover the hero on phones.
 

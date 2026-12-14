@@ -1,10 +1,10 @@
 // TechWomenAZ brand layer: the colour scheme of techwomenaz.org (cream, blush, sunset orange and
-// saguaro navy) on top of the base styles. Loaded last, so it wins. Orange used for text and button
+// burnt orange) on top of the base styles. Loaded last, so it wins. Orange used for text and button
 // fills is the site's deeper "accent-deep" so it keeps WCAG AA contrast (white on #B84E10 is 5.1:1).
 export const BRAND_CSS = `
 :root{
-  --navy:#22395A;--accent:#DE6219;--accent-text:#C85512;--accent-deep:#B84E10;--apricot:#E9A872;--blush:#EFE4DD;--cream:#F8F3EE;--surface:#FFFBF8;
-  --plum:var(--navy);--ember:#DE6219;--ember-ink:#B84E10;--gold:#F5AE72;--sand:var(--cream);--card:var(--surface);
+  --rust:#8A3A0C;--accent:#DE6219;--accent-text:#C85512;--accent-deep:#B84E10;--apricot:#E9A872;--blush:#EFE4DD;--cream:#F8F3EE;--surface:#FFFBF8;
+  --plum:var(--rust);--ember:#DE6219;--ember-ink:#B84E10;--gold:#F5AE72;--sand:var(--cream);--card:var(--surface);
   --ink:#2E2620;--muted:#6B5E56;--line:#E1D2C7;--sage:#3f7d55}
 body{background:var(--cream);color:var(--ink);-webkit-font-smoothing:antialiased}
 h1{color:var(--accent-text);font-weight:400;letter-spacing:-.015em}
@@ -19,11 +19,11 @@ nav[aria-label="Main"] a:not(.brand){font:500 .8rem "Jost",system-ui,sans-serif;
 nav[aria-label="Main"] a:not(.brand):hover{opacity:1}
 nav[aria-label="Main"] a[aria-current]{opacity:1;color:var(--accent-deep)!important;background:linear-gradient(var(--accent),var(--accent)) no-repeat left bottom/100% 2px!important}
 .brand{color:var(--accent-text)!important;font-weight:500}
-.brand .accent{color:var(--navy)}
+.brand .accent{color:var(--rust)}
 .me-chip{border-color:var(--line)!important;color:var(--ink)!important;text-transform:none!important;letter-spacing:0!important}
 .icon-btn,.theme-btn{border-color:var(--line)!important;color:var(--ink)!important;background:transparent}
 .icon-btn:hover,.theme-btn:hover{background:var(--blush)!important}
-nav[aria-label="Main"] :focus-visible{outline-color:var(--navy)!important}
+nav[aria-label="Main"] :focus-visible{outline-color:var(--rust)!important}
 
 /* Buttons: pill, small caps tracking, as on the site */
 .btn{border-radius:999px;font:600 .82rem "Jost",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;padding:.8rem 1.4rem;background-color:var(--accent-deep)}
@@ -40,7 +40,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 .card{background:var(--surface);border-color:var(--line);border-radius:18px}
 a.card:hover{border-color:var(--apricot);box-shadow:0 12px 28px rgba(46,38,32,.08)}
 .chip{background:#FCE9D8;color:#8A3A0C}
-.chip.plum{background:#E9EDF3;color:var(--navy)}
+.chip.plum{background:#F6E3D3;color:#7A330A}
 .chip.sage{background:#E6F1EA;color:#2d6a42}
 .tag{border-color:var(--line)}
 
@@ -56,60 +56,60 @@ a.card:hover{border-color:var(--apricot);box-shadow:0 12px 28px rgba(46,38,32,.0
 html[data-theme=dark] .banner a:not(.btn){color:#F6A766!important}
 a.card{text-decoration:none;color:inherit}
 a.card h3{color:var(--accent-deep)}
-.banner :focus-visible{outline-color:var(--navy)!important}
+.banner :focus-visible{outline-color:var(--rust)!important}
 
 /* Old hero class (used outside the home page) */
 .hero{background:var(--blush);color:var(--ink)}
-.hero h1{color:var(--accent-text)}.hero .accent{color:var(--navy)}
+.hero h1{color:var(--accent-text)}.hero .accent{color:var(--rust)}
 
 /* Small details */
-.steps .num,.av2,.toast{background:var(--navy)}
-.stat b{color:var(--navy)}
-.app{background:var(--surface);box-shadow:0 30px 60px rgba(34,57,90,.18),0 0 0 1px var(--line)}
+.steps .num,.av2,.toast{background:var(--rust)}
+.stat b{color:var(--rust)}
+.app{background:var(--surface);box-shadow:0 30px 60px rgba(138,58,12,.16),0 0 0 1px var(--line)}
 .app .bar{background:var(--blush);color:#5E524B}
 .app .r{border-color:var(--line)}
 .app .meter{background:#F1E4D9}
 .msg.me{background:var(--accent-deep)}
-.chathead{background:var(--navy)}
+.chathead{background:var(--rust)}
+.mtg.v .mtg-k{background:var(--accent-deep)}
 .ring{background:conic-gradient(var(--accent) calc(var(--p)*1%),#F1E4D9 0)}
 
-/* Footer: navy, like the site */
-footer{background:var(--navy);color:#DCE3EC;margin-top:2rem;padding:2.2rem 1rem}
-footer .foot-links a{color:#F6A766!important}
-footer :focus-visible{outline-color:#F6A766!important}
+/* Footer: blush band */
+footer{background:var(--blush);color:var(--muted);border-top:1px solid var(--line);margin-top:2rem;padding:2.2rem 1rem}
+footer .foot-links a{color:#9E3F0B!important}
 
 /* ---------- Home: from Arizona dusk to the site's desert sunrise ---------- */
 .sx-hero{background:linear-gradient(180deg,var(--cream) 0%,var(--blush) 55%,#F9CFA6 100%);color:var(--ink)}
 .sx-hero h1{color:var(--accent-text);font-weight:400}
-.sx-hero .accent{color:var(--navy);font-style:italic}
+.sx-hero .accent{color:var(--rust);font-style:italic}
 .sx-hero .eyebrow{color:var(--accent-deep);opacity:1;letter-spacing:.22em}
 .sx-hero .lede{color:var(--muted);opacity:1}
 .sx-hero .btn.onDark{color:var(--accent-deep)!important;border-color:var(--accent-deep)!important}
 .sx-hero .btn.onDark:hover{background:rgba(222,98,25,.07)}
 .o1{background:#F6A766;opacity:.45}.o2{background:#FCE9D8;opacity:.8}
 .ridge.r1{fill:#F5AE72;opacity:.75}.ridge.r2{fill:#DE6219}
-.cue span{border-color:rgba(34,57,90,.45)}
+.cue span{border-color:rgba(138,58,12,.45)}
 .sx-why{background:var(--accent-deep);color:#fff}
 .sx-why .why-card{border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.08)}
 .sx-why .why-card b{color:#FFE7D4}.sx-why .why-card em{color:#FFE7D4}.sx-why .why-card p{opacity:.9}
 .sx-why .statement .dim,.statement .dim{color:#FFE7D4}
 .sx-why h2,.sx-why h3,.sx-why .statement{color:#fff}
 .sx-why .eyebrow{color:#FFE7D4;opacity:1}
-.sx-dark .heatread b{color:#F6A766}.sx-dark .heatread span{color:#DCE3EC}
+.sx-dark .heatread b{color:#FFE7D4}.sx-dark .heatread span{color:#F9CFA6}
 .sx-dark .eyebrow,.sx-go .eyebrow{color:#F9CFA6;opacity:1}
 .sx-go .line,.sx-go p{color:#fff;opacity:.92}
 html[data-theme=dark] .sx-go .btn:not(.ghost):not(.onDark){background:#F8F3EE;color:#8A3A0C}
 html[data-theme=dark] .sx-why h2,html[data-theme=dark] .sx-why h3{color:#fff}
 .sx-why .why-card:hover{border-color:#FFE7D4;background:rgba(255,255,255,.14)}
 .sx-light{background:linear-gradient(180deg,var(--cream),var(--blush));color:var(--ink)}
-.sx-dark{background:radial-gradient(90% 70% at 50% 100%,#2C4A72 0%,var(--navy) 70%);color:#F8F3EE}
+.sx-dark{background:radial-gradient(90% 70% at 50% 100%,#B84E10 0%,#6E2D08 75%);color:#F8F3EE}
 .sx-go{background:radial-gradient(80% 80% at 50% 50%,#E57A33 0%,var(--accent-deep) 75%);color:#fff}
 .o3{background:#F6A766}
-.s-match .big{color:var(--accent-text)}.s-learn .big{color:var(--navy)!important}
-.s-meet .big{color:#F6A766!important}.s-launch .big{color:#F9CFA6!important}
-.sx-dark .ocard,.sx-go .ocard{background:#2C4A72;border-color:rgba(255,255,255,.16)}
-.sx-dark .ocard small,.sx-go .ocard small{color:#DCE3EC}
-.sx-dark .ocard em,.sx-go .ocard em{color:#9fd8b2}
+.s-match .big{color:var(--accent-text)}.s-learn .big{color:#9E3F0B!important}
+.s-meet .big{color:#FFE7D4!important}.s-launch .big{color:#F9CFA6!important}
+.sx-dark .ocard,.sx-go .ocard{background:#FFFBF8;color:var(--ink);border-color:rgba(255,255,255,.4)}
+.sx-dark .ocard small,.sx-go .ocard small{color:#9E3F0B}
+.sx-dark .ocard em,.sx-go .ocard em{color:#2d6a42}
 .sx-go .btn:not(.ghost):not(.onDark){background:var(--surface);color:var(--accent-deep)}
 .sx-go .btn.ghost,.sx-go .btn.onDark{color:#fff!important;border-color:rgba(255,255,255,.7)!important}
 .storynav a.seen i{background:var(--apricot)}
@@ -117,28 +117,33 @@ html[data-theme=dark] .sx-why h2,html[data-theme=dark] .sx-why h3{color:#fff}
 .dot.seen i{background:var(--apricot)}
 .thread i{background:linear-gradient(var(--accent),var(--apricot));box-shadow:0 0 10px rgba(222,98,25,.6)}
 
-/* ---------- Dark mode: saguaro night instead of purple ---------- */
-html[data-theme=dark]{--sand:#0F1826;--cream:#0F1826;--card:#16233A;--surface:#16233A;--blush:#1B2B45;--line:#2A3D5C;--ink:#F3ECE4;--muted:#B5BFCD;scrollbar-color:#2A3D5C transparent}
+/* ---------- Dark mode: warm ember brown, no purple or navy ---------- */
+html[data-theme=dark]{--rust:#F6A766;--sand:#17100C;--cream:#17100C;--card:#221812;--surface:#221812;--blush:#2C1F17;--line:#45322A;--ink:#F6EDE5;--muted:#CDBBAE;scrollbar-color:#45322A transparent}
 html[data-theme=dark] h1,html[data-theme=dark] .banner h1,html[data-theme=dark] .sx-hero h1{color:#F6A766}
 html[data-theme=dark] h2,html[data-theme=dark] h3,html[data-theme=dark] .card h2,html[data-theme=dark] .card h3{color:#F5AE72}
-html[data-theme=dark] nav[aria-label="Main"]{background:rgba(15,24,38,.9)!important}
+html[data-theme=dark] nav[aria-label="Main"]{background:rgba(23,16,12,.9)!important}
 html[data-theme=dark] nav[aria-label="Main"] a[aria-current]{color:#F6A766!important}
-html[data-theme=dark] .brand{color:#F6A766!important}html[data-theme=dark] .brand .accent{color:#DCE3EC}
+html[data-theme=dark] .brand{color:#F6A766!important}html[data-theme=dark] .brand .accent{color:#F9CFA6}
 html[data-theme=dark] .banner{background:var(--blush);box-shadow:none}
 html[data-theme=dark] .banner p{color:var(--muted)}
 html[data-theme=dark] .banner .btn.ghost,html[data-theme=dark] .banner .btn.onDark,html[data-theme=dark] .sx-hero .btn.onDark{color:#F6A766!important;border-color:#F6A766!important}
-html[data-theme=dark] .msgs,html[data-theme=dark] input,html[data-theme=dark] select,html[data-theme=dark] textarea{background:#121D30}
-html[data-theme=dark] .app{background:#16233A}html[data-theme=dark] .app .bar{background:#1B2B45}
-html[data-theme=dark] .app .meter,html[data-theme=dark] .app .bar i{background:#2A3D5C}
+html[data-theme=dark] .msgs,html[data-theme=dark] input,html[data-theme=dark] select,html[data-theme=dark] textarea{background:#1B130E}
+html[data-theme=dark] .app{background:#221812}html[data-theme=dark] .app .bar{background:#2C1F17}
+html[data-theme=dark] .app .meter,html[data-theme=dark] .app .bar i{background:#45322A}
 html[data-theme=dark] .chip{background:rgba(246,167,102,.14);color:#F9CFA6}
-html[data-theme=dark] .chip.plum{background:rgba(220,227,236,.12);color:#DCE3EC}
-html[data-theme=dark] .sx-hero{background:linear-gradient(180deg,#0F1826 0%,#1B2B45 60%,#5A3A2E 100%);color:var(--ink)}
-html[data-theme=dark] .sx-hero .accent{color:#DCE3EC}
+html[data-theme=dark] .chip.plum{background:rgba(249,207,166,.12);color:#F9CFA6}
+html[data-theme=dark] .sx-hero{background:linear-gradient(180deg,#17100C 0%,#2C1F17 60%,#5A2A12 100%);color:var(--ink)}
+html[data-theme=dark] .sx-hero .accent{color:#F9CFA6}
 html[data-theme=dark] .sx-hero .eyebrow{color:#F6A766}
-html[data-theme=dark] .sx-light{background:linear-gradient(180deg,#0F1826,#16233A);color:var(--ink)}
-html[data-theme=dark] .s-learn .big{color:#DCE3EC!important}
+html[data-theme=dark] .sx-light{background:linear-gradient(180deg,#17100C,#221812);color:var(--ink)}
+html[data-theme=dark] .s-learn .big{color:#F9CFA6!important}
 html[data-theme=dark] .ridge.r1{fill:#7A4A30}html[data-theme=dark] .ridge.r2{fill:#B84E10}
-html[data-theme=dark] footer{background:#0B1320}
+html[data-theme=dark] footer{background:#120C09}
+html[data-theme=dark] footer .foot-links a{color:#F6A766!important}
 html[data-theme=dark] .btn.light{background:#F3ECE4;color:#8A3A0C}
-html[data-theme=dark] .ring{background:conic-gradient(#F6A766 calc(var(--p)*1%),#2A3D5C 0)}
+html[data-theme=dark] .ring{background:conic-gradient(#F6A766 calc(var(--p)*1%),#45322A 0)}
+html[data-theme=dark] .steps .num,html[data-theme=dark] .av2,html[data-theme=dark] .toast,html[data-theme=dark] .chathead{background:#9E3F0B}
+html[data-theme=dark] .sx-dark .ocard,html[data-theme=dark] .sx-go .ocard{background:#221812;color:var(--ink)}html[data-theme=dark] .sx-dark .ocard small{color:#F6A766}html[data-theme=dark] .sx-dark .ocard em{color:#9fd8b2}
+html[data-theme=dark] .o2{background:#5A2A12;opacity:.5}html[data-theme=dark] .o1{opacity:.25}
+html[data-theme=dark] .cal .day{background:#1B130E}
 `;
