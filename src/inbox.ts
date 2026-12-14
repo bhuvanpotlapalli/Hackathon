@@ -2,6 +2,7 @@
 // the signed-in account: you only see conversations you are part of and pairs you belong to.
 import type { Me } from "./auth";
 import { appUrl, mail, sendMail } from "./email";
+import { googleCard, googleTemplateUrl } from "./gcal";
 import { addMeeting } from "./social";
 import { esc, html, layout, options } from "./ui";
 
@@ -324,7 +325,7 @@ export async function calendarPage(env: Env, user: Me, url: URL): Promise<Respon
   const schedule = `<div class="card" style="margin-top:1rem" id="schedule"><h2 style="font-size:1.2rem;margin-top:0">Schedule a meeting</h2>
   ${
     pairs.results.length
-      ? `<p class="muted" style="margin:.2rem 0 .6rem;font-size:.9rem">Either person can book. Add it to Google, Apple or Outlook from the pair page.</p>
+      ? `<p class="muted" style="margin:.2rem 0 .6rem;font-size:.9rem">Either person can book. Connect Google Calendar from your account and meetings are added automatically.</p>
   <form method="post" action="/calendar" class="mtg-form">
     <label for="cal-pair">Pair</label><select id="cal-pair" name="pair">${pairSelect}</select>
     <div class="seg" role="radiogroup" aria-label="Meeting type" style="margin-top:.6rem"><label><input type="radio" name="kind" value="Virtual" checked> Virtual (Zoom, Meet)</label><label><input type="radio" name="kind" value="In-person"> In person</label></div>
@@ -363,13 +364,14 @@ ${url.searchParams.get("bad") ? `<div class="notice" role="alert" style="backgro
         <b>${esc(new Date(`${m.starts_at}:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }))} · ${esc(hm(m.starts_at))}</b>
         <span style="font-size:.92rem">${esc(m.mentor_name)} + ${esc(m.mentee_name)}${m.topic ? ` · ${esc(m.topic)}` : ""}</span>
         <span class="muted" style="font-size:.85rem">${m.kind === "Virtual" ? (/^https?:\/\//i.test(m.link) ? `<a href="${esc(m.link)}" target="_blank" rel="noopener">Join video call</a>` : "Video link to come") : esc(m.place || "Place to be decided")}</span>
-        <div class="row"><a class="btn small ghost" href="/pair/${m.pair_id}/meetings/${m.id}.ics">Add to calendar</a><a class="btn small ghost" href="/pair/${m.pair_id}#meetings">Pair page</a></div></div>`,
+        <div class="row"><a class="btn small ghost" href="${esc(googleTemplateUrl(m, appUrl(env, "")))}" target="_blank" rel="noopener">Google Calendar</a><a class="btn small ghost" href="/pair/${m.pair_id}#meetings">Pair page</a></div></div>`,
           )
           .join("")}</div>`
       : `<p class="muted">Nothing scheduled yet. Book the first one on the right.</p>`
   }</div>
   ${schedule}
-</div>`;
+</div>
+${user.role === "employer" ? "" : await googleCard(env, user, url)}`;
   return html(layout("Calendar", body, "/calendar"));
 }
 
@@ -413,17 +415,17 @@ button.dm:hover{border-color:var(--ember)}
 .cal-bottom{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:start}
 .upnext{display:flex;flex-direction:column;gap:.6rem}
 .upitem{display:flex;flex-direction:column;gap:.25rem;border:1px solid var(--line);border-radius:14px;padding:.7rem .8rem}
-.upitem b{font-family:"Space Grotesk",system-ui,sans-serif}
+.upitem b{font-family:"Fraunces",Georgia,serif}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.4rem}
-.cal .dow{font:700 .72rem system-ui;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:center;padding-bottom:.2rem}
+.cal .dow{font:700 .72rem "Jost",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:center;padding-bottom:.2rem}
 .cal .day{min-height:104px;border:1px solid var(--line);border-radius:10px;padding:.3rem;background:var(--surface,#fff);display:flex;flex-direction:column;gap:2px;overflow:hidden}
 .cal .day.off{opacity:.35;border-style:dashed}
 .cal .day.today{border-color:var(--ember);box-shadow:inset 0 0 0 1px var(--ember)}
-.cal .day .num{font:700 .78rem system-ui;color:var(--muted)}
+.cal .day .num{font:700 .78rem "Jost",system-ui,sans-serif;color:var(--muted)}
 .cal .day.today .num{color:var(--ember)}
-.evt{display:block;font:600 .72rem system-ui;line-height:1.2;border-radius:6px;padding:.2rem .3rem;background:#fff3e6;color:#8a3d12;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evt{display:block;font:600 .72rem "Jost",system-ui,sans-serif;line-height:1.2;border-radius:6px;padding:.2rem .3rem;background:#fff3e6;color:#8a3d12;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .evt.p{background:#e8f4ec;color:#2d6a42}
-.met{font:600 .68rem system-ui;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.met{font:600 .68rem "Jost",system-ui,sans-serif;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .evn{font-weight:500}
 .evt-c{display:none}
 html[data-theme=dark] .cal .day{background:#221a2c}

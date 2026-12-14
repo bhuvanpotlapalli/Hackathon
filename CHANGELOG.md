@@ -6,6 +6,14 @@ All work done to turn the hackathon demo into a site a company can run. Live at
 Scope: 8 commits, 21 files, +2,211 / −925 lines, starting from the demo build
 (`5c8d6bb`) and ending at `9d3980b`.
 
+## 2026-12-14: Google Calendar, notifications, course creation and fonts
+
+- **Google Calendar:** members connect their Google account (OAuth, `calendar.events` scope) from `/account` or `/calendar`. Booked meetings are added to each connected member's Google Calendar and removed on cancel; existing meetings are added on connect; disconnecting or deleting the account revokes access. Every meeting has an *Add to Google Calendar* button. Outlook wording is gone.
+- **Notifications:** a bell with an unread count in the top bar, pop-ups on any open page (polled every 30 s), a `/notifications` page, and browser push (VAPID, payload-free; the service worker fetches the text with the member's session). Every emailed event also becomes a notification. Members can turn email copies off. Push endpoints are limited to the browser vendors' push services.
+- **Course creation:** mentors and employers write their own lessons (up to 12, with optional links), edit and delete their own courses (admins can edit any), and students on that path are notified.
+- **Fonts:** Fraunces (headings) and Jost (body), the fonts of techwomenaz.org, self-hosted like before.
+- **Tests:** 13 new tests (50 total).
+
 ## 2026-12-04: legal pages, privacy and accessibility
 
 - **Legal pages:** privacy policy (`/privacy`), terms of use (`/terms`) and cookie policy (`/cookies`), written from what the code does, linked from every footer and from sign-up. Business details are set in `src/legal.ts`; missing ones show as "to be added". Template, not legal advice.

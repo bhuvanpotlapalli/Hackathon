@@ -5,6 +5,7 @@ import { adminPeople, appUrl, mail, mailConfigured, sendMail, sendMails } from "
 import { ALL_PATHS, AREAS, AVAILABILITY, FORMATS, clamp, normCareer } from "./logic";
 import { esc, html, layout, options } from "./ui";
 import { TERMS_VERSION } from "./legal";
+import * as gcal from "./gcal";
 
 export interface Env {
   DB: D1Database;
@@ -19,6 +20,13 @@ export interface Env {
   EMAIL_LOG?: string;
   /** Absolute origin used in email links, e.g. https://fortfein.firebytehack.workers.dev */
   APP_ORIGIN?: string;
+  /** Google OAuth client for Google Calendar sync (secret via `wrangler secret put GOOGLE_CLIENT_SECRET`). */
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  /** Web Push (VAPID) keys: run `node scripts/vapid-keys.mjs`. */
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
 }
 
 const COOKIE = "ember_session";
@@ -388,6 +396,7 @@ export async function signupSubmit(req: Request, env: Env): Promise<Response> {
 // ---------------------------------------------------------------- account + reset
 export async function accountPage(req: Request, env: Env, url: URL): Promise<Response> {
   const user = (await me(req, env))!;
+  const google = user.role === "employer" ? "" : await gcal.googleCard(env, user, url);
   const body = `
 <div class="banner"><h1>Your account</h1><p>${esc(user.email)} · ${user.role === "admin" ? "Program admin" : user.role === "employer" ? "Employer contact" : user.role === "mentor" ? "Mentor" : "Mentee"}</p></div>
 ${url.searchParams.get("saved") ? `<div class="notice">Account updated.</div>` : ""}
@@ -405,11 +414,13 @@ ${url.searchParams.get("lastadmin") ? `<div class="notice" role="alert" style="b
   <div class="card"><h2 style="font-size:1.2rem;margin-top:0">Your profile</h2>
     <p class="muted">Your name, courses, goal, availability and bio live on your profile.</p>
     ${user.role === "employer" ? `<a class="btn ghost" href="/employer">Employer dashboard</a>` : `<a class="btn ghost" href="/profile/${user.userId}">Edit my profile</a>`}
+    <a class="btn ghost" href="/notifications#settings">Notification settings</a>
     <a class="btn ghost" href="/account/export">Download my data (JSON)</a>
     ${user.admin ? `<a class="btn ghost" href="/campfire">Program overview</a><a class="btn ghost" href="/admin/accounts">Manage accounts</a>` : ""}
     <form method="post" action="/logout" style="margin-top:.8rem"><button class="btn ghost" type="submit">Log out</button></form>
   </div>
 </div>
+${google}
 <div class="card" style="margin-top:1rem;border-color:#f5c2bd">
   <h2 style="font-size:1.2rem;margin-top:0">Delete my account</h2>
   <p class="muted">This removes your account, your pairs, meetings, messages and courses for good. Download anything you want to keep first.</p>
@@ -653,6 +664,10 @@ export async function exportAccount(req: Request, env: Env): Promise<Response> {
     })),
     courses: rows(courses),
     personalized_courses: rows(personal),
+    notifications: rows(await env.DB.prepare(`SELECT title, body, href, created_at, read_at FROM notifications WHERE user_id = ? ORDER BY id DESC`).bind(user.userId).all<Row>()),
+    notification_settings: (await env.DB.prepare(`SELECT email FROM notify_prefs WHERE user_id = ?`).bind(user.userId).first<Row>()) ?? { email: 1 },
+    push_devices: (await env.DB.prepare(`SELECT COUNT(*) AS n FROM push_subs WHERE user_id = ?`).bind(user.userId).first<{ n: number }>())?.n ?? 0,
+    google_calendar: await env.DB.prepare(`SELECT email, connected_at FROM google_accounts WHERE user_id = ?`).bind(user.userId).first<Row>(),
   };
   return new Response(JSON.stringify(data, null, 2), {
     headers: {
@@ -677,6 +692,7 @@ export async function deleteOwnAccount(req: Request, env: Env): Promise<Response
     const admins = await env.DB.prepare(`SELECT COUNT(*) AS n FROM accounts WHERE role = 'admin'`).first<{ n: number }>();
     if ((admins?.n ?? 0) <= 1) return new Response(null, { status: 303, headers: { location: "/account?lastadmin=1" } });
   }
+  await gcal.forget(env, user.userId).catch(() => {});
   const who = await db.deleteAccount(env.DB, user.accountId);
   if (who) await sendMail(env, mail.deleted(who.email, who.name));
   return new Response(null, { status: 303, headers: { location: "/login?deleted=1", "set-cookie": sessionCookie("", 0) } });
@@ -706,6 +722,8 @@ export async function adminDeleteAccount(req: Request, env: Env, accountId: numb
     const admins = await env.DB.prepare(`SELECT COUNT(*) AS n FROM accounts WHERE role = 'admin'`).first<{ n: number }>();
     if ((admins?.n ?? 0) <= 1) return back("last=1");
   }
+  const uid = await env.DB.prepare(`SELECT user_id FROM accounts WHERE id = ?`).bind(accountId).first<{ user_id: number }>();
+  if (uid) await gcal.forget(env, uid.user_id).catch(() => {});
   const who = await db.deleteAccount(env.DB, accountId);
   if (who) await sendMail(env, mail.deletedByAdmin(who.email, who.name));
   return back("removed=1");

@@ -237,7 +237,7 @@ export const PERSONAL_CSS = `
 .modules{list-style:none;padding:0;margin:1.2rem 0;position:relative}
 .modules::before{content:"";position:absolute;left:21px;top:10px;bottom:10px;width:2px;background:linear-gradient(var(--ember),var(--gold));opacity:.5}
 .module{display:flex;gap:1rem;margin:0 0 1rem;animation:enter .6s var(--ease-enter) var(--d) both}
-.mnum{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:700 1.1rem "Space Grotesk";color:#fff;background:var(--ember);position:relative;z-index:1;box-shadow:0 0 0 6px var(--sand)}
+.mnum{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:700 1.1rem "Fraunces",Georgia,serif;color:#fff;background:var(--ember);position:relative;z-index:1;box-shadow:0 0 0 6px var(--sand)}
 html[data-theme=dark] .mnum{box-shadow:0 0 0 6px #1a1224}
 .mbody{flex:1;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1rem 1.2rem}
 .mbody h3{margin:0 0 .2rem;font-size:1.15rem}.mbody p{margin:0 0 .6rem}

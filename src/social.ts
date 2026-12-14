@@ -1,5 +1,6 @@
 // Profiles (view + edit) and mentor–mentee chat on the pair page.
 import { appUrl, mail, pairPeople, sendMails } from "./email";
+import { googleTemplateUrl, removeMeeting, syncMeeting } from "./gcal";
 import { ALL_PATHS, AREAS, AVAILABILITY, FORMATS, FUN_INTERESTS, clamp, normCareer, splitCourses, type User } from "./logic";
 import { esc, html, layout, options } from "./ui";
 import type { Me } from "./auth";
@@ -155,7 +156,7 @@ export async function apiMessages(req: Request, env: Env, pairId: number, user: 
 }
 
 export const SOCIAL_CSS_BASE = `
-.pavatar{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font:700 1.5rem "Space Grotesk",system-ui;color:#fff;background:radial-gradient(circle at 50% 65%,var(--gold),var(--ember) 70%);flex:none;box-shadow:0 0 0 4px rgba(255,255,255,.15)}
+.pavatar{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font:700 1.5rem "Fraunces",Georgia,serif;color:#fff;background:radial-gradient(circle at 50% 65%,var(--gold),var(--ember) 70%);flex:none;box-shadow:0 0 0 4px rgba(255,255,255,.15)}
 .seg{display:flex;gap:.5rem;align-items:center}.seg label{display:flex;gap:.25rem;align-items:center;font-weight:600;font-size:.9rem;cursor:pointer}
 .msgs{max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:.5rem;padding:.3rem .1rem}
 .msg{display:flex;flex-direction:column;align-items:flex-start;animation:enter .3s var(--ease-enter) both}.msg.mine{align-items:flex-end}
@@ -166,7 +167,7 @@ export const SOCIAL_CSS_BASE = `
 @keyframes growUp{from{transform:scaleY(0)}to{transform:none}}
 .retchart .rline{stroke:var(--plum);stroke-width:3;stroke-dasharray:2000;stroke-dashoffset:2000;animation:draw 1.6s ease .4s forwards}
 html[data-theme=dark] .retchart .rline{stroke:#cdb5f0}html[data-theme=dark] .retchart .rdot{fill:#cdb5f0}
-.retchart .rdot{fill:var(--plum)}.retchart .rl{font:600 12px system-ui;fill:var(--muted)}
+.retchart .rdot{fill:var(--plum)}.retchart .rl{font:600 12px "Jost",system-ui,sans-serif;fill:var(--muted)}
 @keyframes draw{to{stroke-dashoffset:0}}
 .key{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin:0 .3rem 0 .6rem}.key.kb{background:var(--ember)}.key.kl{background:var(--plum);height:3px;vertical-align:3px}
 .retention .stat{padding:.4rem 0}
@@ -232,13 +233,14 @@ export async function meetingsBlock(env: Env, pairId: number): Promise<string> {
     <div class="mtg-k">${m.kind === "Virtual" ? "Virtual" : "In person"}</div>
     <div class="mtg-b"><b>${esc(fmt(m.starts_at))}</b> · ${m.minutes} min${m.topic ? ` · ${esc(m.topic)}` : ""}<br>
     <span class="muted">${m.kind === "Virtual" ? (/^https?:\/\//i.test(m.link) ? `<a href="${esc(m.link)}" target="_blank" rel="noopener">Join video call</a>` : "Video link to come") : esc(m.place || "Place to be decided")}</span></div>
-    <div class="mtg-a"><a class="btn small ghost" href="/pair/${pairId}/meetings/${m.id}.ics">Add to calendar</a>
+    <div class="mtg-a"><a class="btn small ghost" href="${esc(googleTemplateUrl(m, appUrl(env, "")))}" target="_blank" rel="noopener">Add to Google Calendar</a>
     <form method="post" action="/pair/${pairId}/meetings/${m.id}/cancel"><button class="btn small ghost" type="submit">Cancel</button></form></div>
   </div>`,
           )
           .join("")}</div>`
       : `<p class="muted">Nothing scheduled yet. Plan your next one below.</p>`
   }
+  <p class="muted" style="font-size:.85rem;margin:.6rem 0 0"><a href="/account#google">Connect Google Calendar</a> and meetings are added to it automatically.</p>
   <form method="post" action="/pair/${pairId}/meetings" class="mtg-form">
     <h3 style="font-size:1.05rem;margin:1rem 0 .4rem">Schedule a meeting</h3>
     <div class="seg" role="radiogroup" aria-label="Meeting type"><label><input type="radio" name="kind" value="Virtual" checked onchange="mtgKind(this.form)"> Virtual (Zoom, Meet)</label><label><input type="radio" name="kind" value="In-person" onchange="mtgKind(this.form)"> In person</label></div>
@@ -261,9 +263,11 @@ export async function addMeeting(
   pairId: number,
   m: { kind: string; when: string; minutes: number; link: string; place: string; topic: string },
 ): Promise<void> {
-  await env.DB.prepare(`INSERT INTO meetings (pair_id, kind, starts_at, minutes, place, link, topic, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+  const row = await env.DB.prepare(`INSERT INTO meetings (pair_id, kind, starts_at, minutes, place, link, topic, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
     .bind(pairId, m.kind === "In-person" ? "In-person" : "Virtual", m.when, m.minutes, m.kind === "In-person" ? m.place : "", m.kind === "Virtual" && /^https?:\/\//.test(m.link) ? m.link : "", m.topic, new Date().toISOString())
-    .run();
+    .first<{ id: number }>();
+  // Into the Google Calendar of whoever connected one.
+  if (row) await syncMeeting(env, row.id);
   // Tell both people, whichever page booked it.
   const people = await pairPeople(env, pairId);
   const href = appUrl(env, `/pair/${pairId}#meetings`);
@@ -308,6 +312,7 @@ export async function meetingSubmit(req: Request, env: Env, pairId: number): Pro
 
 export async function meetingCancel(env: Env, pairId: number, id: number): Promise<Response> {
   const meeting = await env.DB.prepare(`SELECT starts_at FROM meetings WHERE id = ? AND pair_id = ?`).bind(id, pairId).first<{ starts_at: string }>();
+  if (meeting) await removeMeeting(env, id);
   await env.DB.prepare(`DELETE FROM meetings WHERE id = ? AND pair_id = ?`).bind(id, pairId).run();
   if (meeting) {
     const people = await pairPeople(env, pairId);
@@ -320,7 +325,7 @@ export async function meetingCancel(env: Env, pairId: number, id: number): Promi
   return new Response(null, { status: 303, headers: { location: `/pair/${pairId}?cancelled=1#meetings` } });
 }
 
-/** Calendar file so either person can add the meeting to Google/Apple/Outlook. */
+/** Calendar file (.ics) for calendar apps other than Google. */
 export async function meetingIcs(env: Env, pairId: number, id: number): Promise<Response> {
   const m = await env.DB.prepare(`SELECT * FROM meetings WHERE id = ? AND pair_id = ?`).bind(id, pairId).first<Meeting>();
   if (!m) return new Response("Not found", { status: 404 });
@@ -342,7 +347,7 @@ export async function meetingIcs(env: Env, pairId: number, id: number): Promise<
 export const MEETING_CSS = `
 .mtgs{display:flex;flex-direction:column;gap:.6rem}
 .mtg{display:grid;grid-template-columns:auto 1fr auto;gap:.8rem;align-items:center;padding:.7rem .8rem;border:1px solid var(--line);border-radius:14px;animation:enter .4s var(--ease-enter) both}
-.mtg-k{font:700 .72rem system-ui;letter-spacing:.08em;text-transform:uppercase;padding:.35rem .55rem;border-radius:8px;color:#fff;background:var(--plum)}
+.mtg-k{font:700 .72rem "Jost",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:.35rem .55rem;border-radius:8px;color:#fff;background:var(--plum)}
 .mtg.p .mtg-k{background:var(--sage)}.mtg.v .mtg-k{background:#5b4bd1}
 .mtg-a{display:flex;gap:.35rem;align-items:center}.mtg-a form{margin:0}
 @media (max-width:600px){.mtg{grid-template-columns:1fr}.mtg-a{flex-wrap:wrap}}
