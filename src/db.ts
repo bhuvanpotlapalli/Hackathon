@@ -2,6 +2,9 @@ import { COURSE_SCHEMA } from "./courses";
 import { PERSONAL_SCHEMA } from "./personal";
 import { MEETINGS_SCHEMA, MESSAGES_SCHEMA, ORGS_SCHEMA, PROFILE_MIGRATIONS } from "./social";
 import { DM_SCHEMA } from "./inbox";
+import { NOTIFY_SCHEMA } from "./notify";
+import { PUSH_SCHEMA } from "./push";
+import { GCAL_SCHEMA } from "./gcal";
 // D1 schema and every query the app uses.
 // All queries use prepare(...).bind(...); user input is never concatenated into SQL.
 
@@ -78,6 +81,9 @@ export const SCHEMA = [
   MESSAGES_SCHEMA,
   MEETINGS_SCHEMA,
   ORGS_SCHEMA,
+  ...NOTIFY_SCHEMA,
+  PUSH_SCHEMA,
+  ...GCAL_SCHEMA,
   ...DM_SCHEMA,
   // Accounts and sessions (see auth.ts for the logic).
   `CREATE TABLE IF NOT EXISTS accounts (
@@ -125,6 +131,8 @@ export function ensureDb(db: D1Database): Promise<void> {
       // Record which version of the terms and privacy policy each account agreed to, and when.
       await db.prepare(`ALTER TABLE accounts ADD COLUMN terms_version TEXT NOT NULL DEFAULT ''`).run().catch(() => {});
       await db.prepare(`ALTER TABLE accounts ADD COLUMN terms_accepted_at TEXT NOT NULL DEFAULT ''`).run().catch(() => {});
+      // Courses written on the site: the author's own lessons, as JSON [{title, body, link}].
+      await db.prepare(`ALTER TABLE courses ADD COLUMN lessons TEXT NOT NULL DEFAULT ''`).run().catch(() => {});
       // One-time cleanup: this deployment started as a hackathon demo with fictional people.
       // Remove those rows so the live program only ever contains real accounts.
       const purged = await db.prepare(`SELECT v FROM meta WHERE k = 'purge_demo_v1'`).first<{ v: string }>();
@@ -326,6 +334,7 @@ export async function deleteAccount(db: D1Database, accountId: number): Promise<
   if (ids.length) {
     const list = ids.map(() => "?").join(",");
     await db.batch([
+      db.prepare(`DELETE FROM google_events WHERE meeting_id IN (SELECT id FROM meetings WHERE pair_id IN (${list}))`).bind(...ids),
       db.prepare(`DELETE FROM meetings WHERE pair_id IN (${list})`).bind(...ids),
       db.prepare(`DELETE FROM checkins WHERE pair_id IN (${list})`).bind(...ids),
       db.prepare(`DELETE FROM milestones WHERE pair_id IN (${list})`).bind(...ids),
@@ -341,6 +350,11 @@ export async function deleteAccount(db: D1Database, accountId: number): Promise<
     db.prepare(`DELETE FROM dm_messages WHERE sender_key = ? OR thread_id IN (SELECT id FROM dm_threads WHERE a_key = ? OR b_key = ?)`).bind(`u:${userId}`, `u:${userId}`, `u:${userId}`),
     db.prepare(`DELETE FROM dm_threads WHERE a_key = ? OR b_key = ?`).bind(`u:${userId}`, `u:${userId}`),
     db.prepare(`DELETE FROM password_resets WHERE account_id = ?`).bind(accountId),
+    db.prepare(`DELETE FROM notifications WHERE user_id = ?`).bind(userId),
+    db.prepare(`DELETE FROM notify_prefs WHERE user_id = ?`).bind(userId),
+    db.prepare(`DELETE FROM push_subs WHERE user_id = ?`).bind(userId),
+    db.prepare(`DELETE FROM google_accounts WHERE user_id = ?`).bind(userId),
+    db.prepare(`DELETE FROM google_events WHERE user_id = ?`).bind(userId),
     db.prepare(`DELETE FROM sessions WHERE account_id = ?`).bind(accountId),
     db.prepare(`DELETE FROM accounts WHERE id = ?`).bind(accountId),
     db.prepare(`DELETE FROM users WHERE id = ?`).bind(userId),

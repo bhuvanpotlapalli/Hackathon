@@ -4,8 +4,9 @@ import { ask } from "./ai";
 import { ALL_PATHS, AREAS, CAREERS, careerBase, clamp, keywords, splitCourses, type Opportunity } from "./logic";
 import { chips, esc, html, layout, options } from "./ui";
 import { coursesTabs } from "./personal";
+import { notify, type NotifyEnv } from "./notify";
 
-interface Env {
+interface Env extends NotifyEnv {
   DB: D1Database;
   AI?: Ai;
 }
@@ -26,6 +27,26 @@ export interface Course {
   description: string;
   link: string;
   created_at: string;
+  /** Lessons the author wrote, JSON [{title, body, link}]; empty means generated from the tags. */
+  lessons?: string;
+  account_id?: number | null;
+}
+
+export interface Lesson {
+  title: string;
+  body: string;
+  link: string;
+}
+
+export const MAX_LESSONS = 12;
+
+export function parseLessons(raw?: string): Lesson[] {
+  try {
+    const list = JSON.parse(raw || "[]");
+    return Array.isArray(list) ? list.filter((l) => l && l.title).slice(0, MAX_LESSONS) : [];
+  } catch {
+    return [];
+  }
 }
 
 export const LEVELS = ["Beginner", "Intermediate", "Advanced"];
@@ -124,13 +145,13 @@ export async function coursesPage(env: Env, url: URL, user: { role: string; admi
   const sel = (name: string, list: string[], v: string, label: string) =>
     `<div><label for="f-${name}">${label}</label><select id="f-${name}" name="${name}" onchange="this.form.submit()"><option value="">Any</option>${list.map((x) => `<option${x === v ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></div>`;
   const body = `
-${q.get("added") ? `<div class="notice">Course added. Students can find it now.</div>` : ""}
-<div class="banner"><div class="row" style="justify-content:space-between;position:relative;z-index:1"><h1>Courses</h1>${canShare ? `<a class="btn" href="/courses/new">Share a course</a>` : ""}</div>
+${q.get("added") ? `<div class="notice">Course added. Students can find it now.</div>` : ""}${q.get("deleted") ? `<div class="notice">Course deleted.</div>` : ""}
+<div class="banner"><div class="row" style="justify-content:space-between;position:relative;z-index:1"><h1>Courses</h1>${canShare ? `<a class="btn" href="/courses/new">Create a course</a>` : ""}</div>
 <p>Shared by mentors and employers. Filter to what fits your goal.</p></div>
 ${coursesTabs("library")}
 <div class="actions3">
   <a class="card act" href="#list"><b>Take a course</b><span>Pick one below, open it, and tick off lessons as you go.</span></a>
-  ${canShare ? `<a class="card act" href="/courses/new"><b>Share a course</b><span>Mentors and employers: add a course with filter tags.</span></a>` : `<a class="card act" href="/opportunities"><b>See what they unlock</b><span>Internships and jobs that ask for the courses you take.</span></a>`}
+  ${canShare ? `<a class="card act" href="/courses/new"><b>Create a course</b><span>Mentors and employers: write lessons students take right here.</span></a>` : `<a class="card act" href="/opportunities"><b>See what they unlock</b><span>Internships and jobs that ask for the courses you take.</span></a>`}
   ${canBuild ? `<a class="card act" href="/courses/personal"><b>Build one with ember</b><span>Mentors: ember writes a course for one mentee.</span></a>` : `<a class="card act" href="/courses/personal"><b>Your personal courses</b><span>Courses your mentor built for you with ember.</span></a>`}
 </div>
 <form method="get" class="card filters">
@@ -149,43 +170,74 @@ ${coursesTabs("library")}
   return html(layout("Courses", body, "/courses"));
 }
 
-export async function courseForm(env: Env, url: URL, user?: { name: string; role: string }): Promise<Response> {
+type Author = { userId?: number; name: string; role: string; accountId?: number; orgId?: number | null; admin?: boolean };
+
+/** The author of a course, or an admin, may edit or delete it. */
+export function canEdit(c: Course, user?: { accountId?: number; admin?: boolean }): boolean {
+  return !!user && (!!user.admin || (!!c.account_id && c.account_id === user.accountId));
+}
+
+function lessonRow(l: Lesson, i: number): string {
+  return `<fieldset class="lesson-row"><legend>Lesson <span class="ln">${i + 1}</span></legend>
+    <label for="lt${i}">Title</label><input id="lt${i}" name="lesson_title" maxlength="100" value="${esc(l.title)}" placeholder="e.g. Your first SELECT query">
+    <label for="lb${i}">What to do</label><textarea id="lb${i}" name="lesson_body" rows="2" maxlength="600" placeholder="Explain the idea and give one small exercise.">${esc(l.body)}</textarea>
+    <label for="ll${i}">Link (optional)</label><input id="ll${i}" name="lesson_link" type="url" maxlength="300" value="${esc(l.link)}" placeholder="https:// video, slides or reading">
+    <button class="btn small ghost rm-lesson" type="button">Remove lesson</button></fieldset>`;
+}
+
+export async function courseForm(env: Env, url: URL, user?: Author, existing?: Course): Promise<Response> {
   const opps = await env.DB.prepare(`SELECT id, title, org FROM opportunities ORDER BY created_at DESC`).all<{ id: number; title: string; org: string }>();
-  const oppId = parseInt(url.searchParams.get("opp") ?? "", 10) || 0;
+  const c = existing;
+  const oppId = c?.opp_id ?? (parseInt(url.searchParams.get("opp") ?? "", 10) || 0);
   const orgName = (url.searchParams.get("org") ?? "").slice(0, 80);
-  // A signed-in mentor publishes under their own name, so the author fields only appear for admins.
+  // A signed-in mentor or employer publishes under their own name, so the author fields only appear for admins.
   const asMentor = !!user && user.role !== "admin";
+  const own = parseLessons(c?.lessons);
+  const rows = own.length ? own : [0, 1, 2].map(() => ({ title: "", body: "", link: "" }));
+  const sel = (list: string[], v = "") => list.map((o) => `<option${o === v ? " selected" : ""}>${esc(o)}</option>`).join("");
   const body = `
-<h1>Share a course</h1>
-<p class="muted">Mentors: share a class you teach or loved. Admins: add prep courses for an employer's posting.</p>
+<p><a href="${c ? `/courses/${c.id}` : "/courses"}">← ${c ? "Back to the course" : "All courses"}</a></p>
+<h1>${c ? "Edit course" : "Create a course"}</h1>
+<p class="muted">Write your own lessons so students can take the course right here, or share a course taught elsewhere with a link.</p>
 ${url.searchParams.get("missing") ? `<div class="notice" role="alert" style="background:#fdecea;border-color:#f5c2bd;color:#7a1f16">Add a course title to continue.</div>` : ""}
-<form method="post" action="/courses" class="card">
+<form method="post" action="${c ? `/courses/${c.id}` : "/courses"}" class="card course-form">
+  <h2 style="font-size:1.15rem;margin-top:0">About the course</h2>
   <div class="two">
     ${asMentor
-      ? `<div><label for="pubas">Publishing as</label><input id="pubas" value="${esc(user!.name)}" disabled></div><input type="hidden" name="author" value="${esc(user!.name)}">`
-      : `<div><label for="author_kind">I'm a</label><select id="author_kind" name="author_kind">${options(AUTHOR_KINDS, oppId || orgName ? "Employer" : "Mentor")}</select></div>
-    <div><label for="author">Your name or organization</label><input id="author" name="author" required maxlength="80" value="${esc(orgName)}"></div>`}
-    <div><label for="title">Course title</label><input id="title" name="title" required maxlength="120" placeholder="e.g. SQL for analysts"></div>
-    <div><label for="provider">Where it's taught</label><input id="provider" name="provider" maxlength="80" value="${esc(orgName)}" placeholder="e.g. Coursera, ASU, my own session"></div>
-    <div><label for="career">Path</label><select id="career" name="career">${options(FORM_PATHS)}</select></div>
-    <div><label for="level">Level</label><select id="level" name="level">${options(LEVELS)}</select></div>
-    <div><label for="cost">Cost</label><select id="cost" name="cost">${options(COSTS)}</select></div>
-    <div><label for="format">Format</label><select id="format" name="format">${options(COURSE_FORMATS)}</select></div>
-    <div><label for="length">Length</label><input id="length" name="length" maxlength="40" placeholder="e.g. 6 weeks"></div>
+      ? `<div><label for="pubas">Publishing as</label><input id="pubas" value="${esc(c?.author ?? user!.name)}" disabled></div><input type="hidden" name="author" value="${esc(c?.author ?? user!.name)}">`
+      : `<div><label for="author_kind">I'm a</label><select id="author_kind" name="author_kind">${options(AUTHOR_KINDS, c?.author_kind ?? (oppId || orgName ? "Employer" : "Mentor"))}</select></div>
+    <div><label for="author">Your name or organization</label><input id="author" name="author" required maxlength="80" value="${esc(c?.author ?? orgName)}"></div>`}
+    <div><label for="title">Course title</label><input id="title" name="title" required maxlength="120" value="${esc(c?.title ?? "")}" placeholder="e.g. SQL for analysts"></div>
+    <div><label for="provider">Where it's taught</label><input id="provider" name="provider" maxlength="80" value="${esc(c?.provider ?? orgName)}" placeholder="e.g. Right here, Coursera, ASU"></div>
+    <div><label for="career">Path</label><select id="career" name="career">${sel(FORM_PATHS, c?.career)}</select></div>
+    <div><label for="level">Level</label><select id="level" name="level">${sel(LEVELS, c?.level)}</select></div>
+    <div><label for="cost">Cost</label><select id="cost" name="cost">${sel(COSTS, c?.cost)}</select></div>
+    <div><label for="format">Format</label><select id="format" name="format">${sel(COURSE_FORMATS, c?.format)}</select></div>
+    <div><label for="length">Length</label><input id="length" name="length" maxlength="40" value="${esc(c?.length ?? "")}" placeholder="e.g. 6 weeks"></div>
     <div><label for="opp_id">For an opportunity? (optional)</label><select id="opp_id" name="opp_id"><option value="">No, general course</option>${opps.results
       .map((o) => `<option value="${o.id}"${o.id === oppId ? " selected" : ""}>${esc(o.title)} · ${esc(o.org)}</option>`)
       .join("")}</select></div>
   </div>
   <label for="tags">Filter tags</label>
-  <input id="tags" name="tags" required maxlength="200" placeholder="Separate with commas: sql databases, dashboards, interview prep">
-  <label for="description">What you'll learn</label><textarea id="description" name="description" rows="3" maxlength="400"></textarea>
-  <label for="link">Link (optional)</label><input id="link" name="link" type="url" maxlength="300" placeholder="https://">
-  <div style="margin-top:1rem"><button class="btn" type="submit">Share course</button></div>
-</form>`;
-  return html(layout("Share a course", body, "/courses"));
+  <input id="tags" name="tags" required maxlength="200" value="${esc(c?.tags ?? "")}" placeholder="Separate with commas: sql databases, dashboards, interview prep">
+  <label for="description">What you'll learn</label><textarea id="description" name="description" rows="3" maxlength="400">${esc(c?.description ?? "")}</textarea>
+  <label for="link">Course website (optional)</label><input id="link" name="link" type="url" maxlength="300" value="${esc(c?.link ?? "")}" placeholder="https://">
+  <h2 style="font-size:1.15rem;margin:1.4rem 0 .2rem">Lessons</h2>
+  <p class="muted" style="margin:0 0 .6rem;font-size:.92rem">Up to ${MAX_LESSONS}. Students tick them off as they go. Leave them all empty and we'll outline lessons from your tags.</p>
+  <div id="lessons">${rows.map(lessonRow).join("")}</div>
+  <button class="btn small ghost" type="button" id="addLesson">+ Add a lesson</button>
+  <div style="margin-top:1.2rem"><button class="btn" type="submit">${c ? "Save changes" : "Publish course"}</button></div>
+</form>
+${c ? `<form method="post" action="/courses/${c.id}/delete" class="card" style="margin-top:1rem;border-color:#f5c2bd" onsubmit="return confirm('Delete this course for everyone?')"><h2 style="font-size:1.1rem;margin-top:0">Delete this course</h2><p class="muted">Students who saved it will no longer see it.</p><button class="btn" type="submit" style="background:#b3261e">Delete course</button></form>` : ""}
+<script>(function(){var box=document.getElementById('lessons'),add=document.getElementById('addLesson'),max=${MAX_LESSONS};
+  function renum(){var rows=box.querySelectorAll('.lesson-row');rows.forEach(function(r,i){r.querySelector('.ln').textContent=i+1;['lt','lb','ll'].forEach(function(p,j){var f=r.querySelectorAll('input,textarea')[j],l=r.querySelectorAll('label')[j];f.id=p+i;l.htmlFor=p+i})});add.style.display=rows.length>=max?'none':''}
+  box.addEventListener('click',function(e){var b=e.target.closest('.rm-lesson');if(!b)return;var rows=box.querySelectorAll('.lesson-row');var r=b.closest('.lesson-row');if(rows.length>1)r.remove();else r.querySelectorAll('input,textarea').forEach(function(f){f.value=''});renum()});
+  add.onclick=function(){var rows=box.querySelectorAll('.lesson-row');if(rows.length>=max)return;var n=rows[rows.length-1].cloneNode(true);n.querySelectorAll('input,textarea').forEach(function(f){f.value=''});box.appendChild(n);renum();n.querySelector('input').focus()};renum()})();</script>`;
+  return html(layout(c ? "Edit course" : "Create a course", body, "/courses"));
 }
 
-export async function courseSubmit(req: Request, env: Env, user?: { userId: number; name: string; role: string; accountId?: number; orgId?: number | null }): Promise<Response> {
+/** Reads the course form; null when the title or author is missing. */
+async function readCourse(req: Request, env: Env, user?: Author) {
   const f = await req.formData();
   const s = (k: string, max: number) => String(f.get(k) ?? "").trim().slice(0, max);
   const pick = (k: string, list: string[]) => (list.includes(s(k, 60)) ? s(k, 60) : list[0]);
@@ -197,41 +249,111 @@ export async function courseSubmit(req: Request, env: Env, user?: { userId: numb
     const org = await env.DB.prepare(`SELECT name FROM orgs WHERE id = ?`).bind(user.orgId).first<{ name: string }>();
     if (org) author = org.name.slice(0, 80);
   }
-  if (!title || !author) {
+  if (!title || !author) return null;
+  const oppId = parseInt(s("opp_id", 10), 10);
+  const opp = oppId ? await getOpp(env.DB, oppId) : null;
+  const link = s("link", 300);
+  const titles = f.getAll("lesson_title").map((v) => String(v).trim().slice(0, 100));
+  const bodies = f.getAll("lesson_body").map((v) => String(v).trim().slice(0, 600));
+  const links = f.getAll("lesson_link").map((v) => String(v).trim().slice(0, 300));
+  const lessons: Lesson[] = titles
+    .map((t, i) => ({ title: t, body: bodies[i] ?? "", link: /^https?:\/\//i.test(links[i] ?? "") ? links[i] : "" }))
+    .filter((l) => l.title)
+    .slice(0, MAX_LESSONS);
+  return {
+    title,
+    provider: s("provider", 80),
+    author,
+    author_kind: user?.role === "employer" ? "Employer" : user && user.role !== "admin" ? "Mentor" : pick("author_kind", AUTHOR_KINDS),
+    opp,
+    career: pick("career", FORM_PATHS),
+    level: pick("level", LEVELS),
+    cost: pick("cost", COSTS),
+    format: pick("format", COURSE_FORMATS),
+    length: s("length", 40),
+    tags: splitCourses(s("tags", 200)).slice(0, 8).map((t) => t.toLowerCase()).join(", "),
+    description: s("description", 400),
+    link: /^https?:\/\//.test(link) ? link : "",
+    lessons: lessons.length ? JSON.stringify(lessons) : "",
+  };
+}
+
+export async function courseSubmit(req: Request, env: Env, user?: Author): Promise<Response> {
+  const c = await readCourse(req, env, user);
+  if (!c) {
     const back = new URL(req.url);
     back.searchParams.set("missing", "1");
     return courseForm(env, back, user);
   }
-  const oppId = parseInt(s("opp_id", 10), 10);
-  const opp = oppId ? await getOpp(env.DB, oppId) : null;
-  const link = s("link", 300);
-  await env.DB.prepare(
-    `INSERT INTO courses (title, provider, author, author_kind, opp_id, career, level, cost, format, length, tags, description, link, account_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  const row = await env.DB.prepare(
+    `INSERT INTO courses (title, provider, author, author_kind, opp_id, career, level, cost, format, length, tags, description, link, lessons, account_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
   )
     .bind(
-      title, s("provider", 80), author, user?.role === "employer" ? "Employer" : user && user.role !== "admin" ? "Mentor" : pick("author_kind", AUTHOR_KINDS), opp ? opp.id : null, pick("career", FORM_PATHS), pick("level", LEVELS),
-      pick("cost", COSTS), pick("format", COURSE_FORMATS), s("length", 40),
-      splitCourses(s("tags", 200)).slice(0, 8).map((t) => t.toLowerCase()).join(", "), s("description", 400),
-      /^https?:\/\//.test(link) ? link : "", user?.accountId ?? null, new Date().toISOString(),
+      c.title, c.provider, c.author, c.author_kind, c.opp ? c.opp.id : null, c.career, c.level, c.cost, c.format, c.length, c.tags, c.description, c.link, c.lessons,
+      user?.accountId ?? null, new Date().toISOString(),
     )
-    .run();
-  return new Response(null, { status: 303, headers: { location: opp ? `/opportunities/${opp.id}?course=1` : "/courses?added=1" } });
+    .first<{ id: number }>();
+  // Let students on this path know (bell, pop-up and push; no email, to keep inboxes quiet).
+  if (row) {
+    const { results } = await env.DB.prepare(`SELECT id FROM users WHERE role = 'mentee' AND (career = ? OR career LIKE ?) LIMIT 200`)
+      .bind(c.career, `${careerBase(c.career)}%`)
+      .all<{ id: number }>();
+    for (const m of results) await notify(env, m.id, { title: `New course: ${c.title}`, body: `${c.author} published a ${c.level.toLowerCase()} course for your path.`, href: `/courses/${row.id}` });
+  }
+  return new Response(null, { status: 303, headers: { location: c.opp ? `/opportunities/${c.opp.id}?course=1` : row ? `/courses/${row.id}?created=1` : "/courses?added=1" } });
 }
 
+async function getCourse(env: Env, id: number): Promise<Course | null> {
+  return env.DB.prepare(`SELECT * FROM courses WHERE id = ?`).bind(id).first<Course>();
+}
 
+const notFound = () => html(layout("Not found", `<div class="card"><h1>Course not found</h1><p><a href="/courses">Back to courses</a></p></div>`), 404);
+const forbidden = () => html(layout("Not allowed", `<div class="card"><h1>Only the course's author can change it</h1><p><a href="/courses">Back to courses</a></p></div>`), 403);
+
+export async function courseEditForm(env: Env, id: number, url: URL, user: Author): Promise<Response> {
+  const c = await getCourse(env, id);
+  if (!c) return notFound();
+  if (!canEdit(c, user)) return forbidden();
+  return courseForm(env, url, user, c);
+}
+
+export async function courseUpdate(req: Request, env: Env, id: number, user: Author): Promise<Response> {
+  const old = await getCourse(env, id);
+  if (!old) return notFound();
+  if (!canEdit(old, user)) return forbidden();
+  // Admins editing someone else's course keep the original author.
+  const c = await readCourse(req, env, user.admin && old.account_id !== user.accountId ? { ...user, role: "admin" } : user);
+  if (!c) return new Response(null, { status: 303, headers: { location: `/courses/${id}/edit?missing=1` } });
+  await env.DB.prepare(
+    `UPDATE courses SET title = ?, provider = ?, author = ?, author_kind = ?, opp_id = ?, career = ?, level = ?, cost = ?, format = ?, length = ?, tags = ?, description = ?, link = ?, lessons = ? WHERE id = ?`,
+  )
+    .bind(c.title, c.provider, c.author, c.author_kind, c.opp ? c.opp.id : null, c.career, c.level, c.cost, c.format, c.length, c.tags, c.description, c.link, c.lessons, id)
+    .run();
+  return new Response(null, { status: 303, headers: { location: `/courses/${id}?saved=1` } });
+}
+
+export async function courseDelete(env: Env, id: number, user: Author): Promise<Response> {
+  const c = await getCourse(env, id);
+  if (!c) return notFound();
+  if (!canEdit(c, user)) return forbidden();
+  await env.DB.prepare(`DELETE FROM courses WHERE id = ?`).bind(id).run();
+  return new Response(null, { status: 303, headers: { location: "/courses?deleted=1" } });
+}
 
 /** Lessons for a library course: one per filter tag, then a capstone. */
-function lessons(c: Course): [string, string][] {
+function lessons(c: Course): [string, string, string?][] {
+  const own = parseLessons(c.lessons);
+  if (own.length) return own.map((l) => [l.title, l.body, l.link]);
   const t = tagList(c).slice(0, 4);
   const cap = (s: string) => s.replace(/\b\w/g, (m) => m.toUpperCase());
-  const out: [string, string][] = [["Kickoff", `Read the overview and set one goal for "${c.title}".`]];
+  const out: [string, string, string?][] = [["Kickoff", `Read the overview and set one goal for "${c.title}".`]];
   t.forEach((tag, i) => out.push([`${i + 1}. ${cap(tag)}`, i === 0 ? `Learn the basics of ${tag} and take notes.` : `Practice ${tag} with one small exercise.`]));
   out.push(["Capstone", c.author_kind === "Employer" ? "Finish the exercise this employer uses in interviews." : `Show your work to ${c.author.split(" ")[0]} or your mentor for feedback.`]);
   return out;
 }
 
 // ---------------------------------------------------------------- /courses/:id
-export async function courseDetail(env: Env, id: number): Promise<Response> {
+export async function courseDetail(env: Env, id: number, url?: URL, user?: { accountId?: number; admin?: boolean }): Promise<Response> {
   const c = await env.DB.prepare(`SELECT * FROM courses WHERE id = ?`).bind(id).first<Course>();
   if (!c) return html(layout("Not found", `<div class="card"><h1>Course not found</h1><p><a href="/courses">Back to courses</a></p></div>`), 404);
   const [opps, mentors] = await Promise.all([
@@ -252,16 +374,17 @@ export async function courseDetail(env: Env, id: number): Promise<Response> {
     .slice(0, 3);
   const body = `
 <p><a href="/courses">← All courses</a></p>
+${url?.searchParams.get("created") ? `<div class="notice">Course published. Students on this path were notified.</div>` : ""}${url?.searchParams.get("saved") ? `<div class="notice">Course saved.</div>` : ""}
 <div class="banner"><div class="row" style="gap:.4rem;position:relative;z-index:1"><span class="chip" style="background:rgba(255,255,255,.15);color:#fff">${esc(c.career)}</span><span class="chip" style="background:rgba(255,255,255,.15);color:#fff">${esc(c.level)}</span><span class="chip" style="background:rgba(255,255,255,.15);color:#fff">${esc(c.cost)}</span></div>
 <h1 style="margin-top:.6rem">${esc(c.title)}</h1>
 <p>${esc(c.author_kind === "Employer" ? "From the employer" : "Shared by mentor")} ${esc(c.author)}${c.provider ? ` · ${esc(c.provider)}` : ""} · ${esc(c.format)}${c.length ? ` · ${esc(c.length)}` : ""}</p>
-<div class="row" style="margin-top:1rem;position:relative;z-index:1"><button class="btn" type="button" id="saveBtn">Save to my courses</button>${/^https?:\/\//.test(c.link) ? `<a class="btn ghost onDark" href="${esc(c.link)}" target="_blank" rel="noopener">Course website</a>` : ""}<a class="btn ghost onDark" href="/courses/personal">Make it personal with ember</a>${author ? `<a class="btn ghost onDark" href="/messages/u:${author.id}">Message ${esc(author.name.split(" ")[0])}</a>` : ""}</div></div>
+<div class="row" style="margin-top:1rem;position:relative;z-index:1"><button class="btn" type="button" id="saveBtn">Save to my courses</button>${/^https?:\/\//.test(c.link) ? `<a class="btn ghost onDark" href="${esc(c.link)}" target="_blank" rel="noopener">Course website</a>` : ""}<a class="btn ghost onDark" href="/courses/personal">Make it personal with ember</a>${canEdit(c, user) ? `<a class="btn ghost onDark" href="/courses/${c.id}/edit">Edit course</a>` : ""}${author ? `<a class="btn ghost onDark" href="/messages/u:${author.id}">Message ${esc(author.name.split(" ")[0])}</a>` : ""}</div></div>
 <div class="two" style="align-items:start">
   <div class="card"><h2 style="font-size:1.2rem">What you'll learn</h2><p>${esc(c.description) || "No description yet."}</p>
   <div class="tagrow">${tagList(c).map((t) => `<a class="tag" href="/courses?tag=${encodeURIComponent(t)}">#${esc(t)}</a>`).join("")}</div>
   <h2 style="font-size:1.2rem;margin-top:1.2rem">Lessons</h2>
   <div class="pc-prog light"><b id="lpBar"></b></div><p class="muted" id="lpTxt" style="font-size:.88rem;margin:.2rem 0 .6rem"></p>
-  <ol class="lessons">${lessons(c).map((l, i) => `<li><label class="check"><input type="checkbox" data-k="${i}"> <span><b>${esc(l[0])}</b><br><span class="muted">${esc(l[1])}</span></span></label></li>`).join("")}</ol>
+  <ol class="lessons">${lessons(c).map((l, i) => `<li><label class="check"><input type="checkbox" data-k="${i}"> <span><b>${esc(l[0])}</b><br><span class="muted">${esc(l[1])}</span>${l[2] ? `<br><a href="${esc(l[2])}" target="_blank" rel="noopener">Open lesson material</a>` : ""}</span></label></li>`).join("")}</ol>
   <button class="btn" type="button" id="startBtn">Start course</button></div>
   <div class="card"><h2 style="font-size:1.2rem">Prepares you for</h2>${
     helps.length
@@ -365,12 +488,13 @@ export const COURSE_CSS = `
 .actions3{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem;margin:0 0 1rem}
 .act{display:flex;flex-direction:column;gap:.25rem;color:var(--ink)!important;text-decoration:none!important;transition:transform .2s,box-shadow .2s,border-color .2s}
 .act:hover{transform:translateY(-3px);border-color:var(--ember);box-shadow:0 12px 26px rgba(255,107,53,.15)}
-.act b{font:700 1.1rem 'Space Grotesk',system-ui;color:var(--ember)}.act span{font-size:.9rem;color:var(--muted)}
+.act b{font:700 1.1rem "Fraunces",Georgia,serif;color:var(--ember)}.act span{font-size:.9rem;color:var(--muted)}
 @media (max-width:700px){.actions3{grid-template-columns:1fr}}
+.lesson-row{border:1px solid var(--line);border-radius:12px;padding:.4rem .9rem .9rem;margin:0 0 .7rem}.lesson-row legend{font-weight:600;padding:0 .3rem}.rm-lesson{margin-top:.6rem}
 .lessons{list-style:none;padding:0;margin:0 0 1rem}.lessons li{padding:.45rem .5rem;border-radius:10px;transition:background-color .4s}.lessons li.flash{background:rgba(255,182,39,.25)}
 .pc-prog.light{background:rgba(128,128,128,.18);margin:.3rem 0}
 .tagrow{display:flex;flex-wrap:wrap;gap:.35rem}
-.tag{display:inline-block;font:600 .8rem system-ui;padding:.3rem .6rem;border-radius:99px;background:rgba(255,107,53,.1);color:var(--ink)!important;text-decoration:none!important;border:1px solid transparent;transition:transform .15s,background-color .15s}
+.tag{display:inline-block;font:600 .8rem "Jost",system-ui,sans-serif;padding:.3rem .6rem;border-radius:99px;background:rgba(255,107,53,.1);color:var(--ink)!important;text-decoration:none!important;border:1px solid transparent;transition:transform .15s,background-color .15s}
 .tag:hover{transform:translateY(-1px);background:rgba(255,107,53,.2)}
 .tag.on{background:var(--ember);color:#fff!important}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.6rem}

@@ -2,7 +2,10 @@
 // Transport is Resend (https://resend.com) over plain fetch, so it works in a Worker.
 // Without RESEND_API_KEY nothing is sent and every call is a no-op; EMAIL_LOG=1 prints
 // the messages instead so local development can see exactly what would go out.
-export interface MailEnv {
+import { notify, recipientByEmail, summarize } from "./notify";
+import type { PushEnv } from "./push";
+
+export interface MailEnv extends PushEnv {
   DB: D1Database;
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
@@ -15,6 +18,10 @@ export interface Mail {
   to: string;
   subject: string;
   text: string;
+  /** false: email only, no bell/pop-up/push (e.g. password resets, account deleted). */
+  inApp?: boolean;
+  /** true: always emailed, even when the member turned email copies off. */
+  essential?: boolean;
 }
 
 const DEFAULT_FROM = "TechWomenAZ <onboarding@resend.dev>";
@@ -55,9 +62,27 @@ function bodyHtml(mail: Mail): string {
 </div></body></html>`;
 }
 
-/** Sends one message. Never throws: email problems must not break a page. */
+/**
+ * Delivers one message: to the member's bell (with a pop-up and push) and, unless they turned email
+ * copies off, by email. Never throws: notification problems must not break a page.
+ */
 export async function sendMail(env: MailEnv, mail: Mail): Promise<boolean> {
   if (!mail.to) return false;
+  let emailOn = true;
+  try {
+    const who = await recipientByEmail(env, mail.to);
+    if (who) {
+      emailOn = !!who.email_on || !!mail.essential;
+      if (mail.inApp !== false) await notify(env, who.user_id, { title: mail.subject, ...summarize(mail.text) });
+    }
+  } catch (err) {
+    console.error("[notify:failed]", err);
+  }
+  if (!emailOn) return false;
+  return deliverEmail(env, mail);
+}
+
+async function deliverEmail(env: MailEnv, mail: Mail): Promise<boolean> {
   if (!env.RESEND_API_KEY) {
     if (env.EMAIL_LOG === "1") {
       console.log(`[email:log] to=${mail.to} subject=${mail.subject}\n${mail.text}`);
@@ -142,6 +167,8 @@ export const mail = {
 
   reset: (to: string, name: string, href: string): Mail => ({
     to,
+    inApp: false,
+    essential: true,
     subject: "Reset your TechWomenAZ password",
     text: `Hi ${first(name)},\n\nUse this link to set a new password. It works once and expires in 24 hours.\n\n${href}\n\nIf you didn't ask for this, you can ignore this email — your password stays the same.`,
   }),
@@ -155,7 +182,7 @@ export const mail = {
   meeting: (to: string, name: string, partner: string, when: string, topic: string, href: string): Mail => ({
     to,
     subject: `Meeting booked with ${first(partner)}`,
-    text: `Hi ${first(name)},\n\nYou and ${partner} have a meeting on ${when} (Arizona time)${topic ? ` about ${topic}` : ""}.\n\nAdd it to your calendar from the pair page: ${href}`,
+    text: `Hi ${first(name)},\n\nYou and ${partner} have a meeting on ${when} (Arizona time)${topic ? ` about ${topic}` : ""}.\n\nIt's on your pair page, and in your Google Calendar if you connected it: ${href}`,
   }),
 
   meetingCancelled: (to: string, name: string, partner: string, when: string, href: string): Mail => ({
@@ -198,6 +225,8 @@ export const mail = {
 
   deleted: (to: string, name: string): Mail => ({
     to,
+    inApp: false,
+    essential: true,
     subject: "Your TechWomenAZ account was deleted",
     text: `Hi ${first(name)},\n\nYour account and its data — pairs, messages, meetings and courses — have been deleted. This cannot be undone.\n\nIf this was a mistake, ask the program team to set you up again.`,
   }),
@@ -210,6 +239,8 @@ export const mail = {
 
   deletedByAdmin: (to: string, name: string): Mail => ({
     to,
+    inApp: false,
+    essential: true,
     subject: "Your TechWomenAZ account was closed",
     text: `Hi ${first(name)},\n\nThe program team closed your TechWomenAZ account and deleted its data. Reply to this email if you think that was a mistake.`,
   }),

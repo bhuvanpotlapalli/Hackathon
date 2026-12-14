@@ -13,11 +13,13 @@ Live: https://fortfein.firebytehack.workers.dev
 - **The flame.** Every pair has a flame. Logging a meeting grows it; silence fades it.
   `heat = clamp(100 − 4 × days since last meeting + 5 × weekly streak, 0, 100)` → Blazing / Glowing / Flickering / Embers.
 - **Pairs.** Mentees choose a mentor from their matches; both people get an email and see the pair on their dashboard. Mentors see their mentees, open spots and mentees who fit on `/mentor/:id`. Either person can end a pair, which frees the mentor's spot and keeps the history.
-- **Pair pages.** Goals, AI-suggested (or starter) milestones, meeting log with confidence tracking, a private pair chat, and meetings that export to Google/Apple/Outlook with one click.
+- **Pair pages.** Goals, AI-suggested (or starter) milestones, meeting log with confidence tracking, a private pair chat, and meetings with an *Add to Google Calendar* button.
 - **Messages.** Private conversations between any two members, plus a message to the program team from an opportunity.
 - **Calendar.** Month view of your meetings and the meetings that fed your flame, with a booking form either person can use.
+- **Google Calendar sync.** Members connect their Google account once (`/account` or `/calendar` → *Connect Google Calendar*). Every meeting either person books is added to the Google Calendar of each pair member who connected, and removed when it's cancelled. Meetings already booked are added on connect. Disconnecting revokes access.
+- **Notifications.** Everything the program emails (new pair, meeting booked or cancelled, messages, new opportunities, nudges, approvals) also lands in a bell in the top bar, pops up on any open page, and, when a member turns it on, arrives as a browser push notification. New courses on a student's path notify them in-app. Members can turn email copies off on `/notifications` (password resets and account notices are always emailed).
 - **Opportunities.** Program staff post internships, jobs and mentorship programs with the coursework they want; each student sees their fit and matched students are listed for staff.
-- **Courses.** Mentors add courses they teach or recommend; students filter by path, level, cost, format and tags, track lesson progress and save courses. Workers AI picks the courses that cover each posting, and a mentor can have ember write a 4-part course for one mentee.
+- **Courses.** Mentors and employers create courses with their own lessons (title, what to do, optional link; up to 12), or share one taught elsewhere, and can edit or delete their own; students filter by path, level, cost, format and tags, track lesson progress and save courses. Workers AI picks the courses that cover each posting, and a mentor can have ember write a 4-part course for one mentee.
 - **Profiles.** Bio, pronouns, experience, fun facts, interests, availability, format and area, with a Member directory for starting conversations.
 - **Privacy.** Personalized courses are visible only to the mentor and mentee they were built for (admins can see all), and conversations, pairs, meetings and calendars are visible only to their members.
 - **Employer logins.** A company contact signs up as an employer, gets an organization profile, posts roles and prep courses under that organization, and sees which students fit each posting (with links to their profiles). New employer accounts wait for approval: until an admin approves them on `/admin/accounts` they see a "waiting for approval" page and cannot post. Employers cannot see the campfire, other organizations' postings or program administration.
@@ -26,7 +28,7 @@ Live: https://fortfein.firebytehack.workers.dev
 ## Security and privacy
 
 - **Legal pages:** `/privacy`, `/terms` and `/cookies`, linked from every page's footer and from sign-up. Business details live in `BUSINESS` in `src/legal.ts`; empty ones show as "to be added". The texts are a template, not legal advice. See [docs/COMPLIANCE.md](docs/COMPLIANCE.md) for the full review.
-- **No third parties in the browser:** no analytics, trackers, embeds or outside fonts. The Space Grotesk font is served by the Worker (SIL OFL, `licenses/`). The only cookie is the sign-in session, so no consent banner is needed.
+- **No third parties in the browser:** no analytics, trackers, embeds or outside fonts. The fonts of techwomenaz.org, Fraunces (headings) and Jost (body), are served by the Worker (SIL OFL, `licenses/`). The only cookie is the sign-in session, so no consent banner is needed.
 - **Consent:** sign-up requires agreeing to the terms and privacy policy; the accepted version and time are stored on the account and included in the export. Each role is only asked for (and only stores) the fields it needs.
 - **Accessibility:** WCAG 2.2 AA colour contrast, skip link, visible focus and labelled controls; axe-core reports no violations on any page in light or dark mode.
 
@@ -69,6 +71,13 @@ Local tests: `npx vitest run` (37 integration tests against the real Worker and 
   npx wrangler secret put RESEND_API_KEY
   ```
   Set `EMAIL_FROM` (and optionally `EMAIL_REPLY_TO`, `APP_ORIGIN`) in `wrangler.jsonc`. Sent automatically: welcome, new-member notice to admins, password reset links, new opportunity for students on that path, meeting booked, meeting cancelled, a direct message when the other person has not written in that thread for 30 minutes, program-team nudges, and account-deletion notices. With no key the site works normally, sends nothing, and the employer dashboard says notifications are off.
+- **Google Calendar:** in [Google Cloud Console](https://console.cloud.google.com/), create a project, enable the **Google Calendar API**, set up the OAuth consent screen (scope `.../auth/calendar.events`), and create an **OAuth client ID** of type *Web application* with the redirect URI `https://fortfein.firebytehack.workers.dev/google/callback` (add `http://localhost:8787/google/callback` for local testing). Then:
+  ```bash
+  npx wrangler secret put GOOGLE_CLIENT_ID
+  npx wrangler secret put GOOGLE_CLIENT_SECRET
+  ```
+  Until the app is verified by Google, add members as test users on the consent screen (up to 100). Without the keys the *Connect Google Calendar* button explains it isn't set up yet, and the *Add to Google Calendar* buttons still work.
+- **Push notifications:** run `node scripts/vapid-keys.mjs`, then `npx wrangler secret put VAPID_PUBLIC_KEY` and `npx wrangler secret put VAPID_PRIVATE_KEY` (optionally `VAPID_SUBJECT`, e.g. `mailto:team@techwomenaz.org`). Without them, pop-ups and the bell still work and the push button says push isn't set up. On iPhone, push works once the site is added to the Home Screen (iOS 16.4+).
 - **Password resets:** members use `/forgot` and get a link by email (one use, 24 hours). Admins can still issue a link from `/admin/accounts`, which is also emailed when a sender is configured.
 - **Nudges:** the relight button on `/campfire` posts a short note from the program team that shows at the top of that pair's page and, when email is on, mails both members.
 - **Backups:** `npx wrangler d1 export ember-db --remote --output backup.sql` on a schedule.
@@ -94,7 +103,10 @@ Local tests: `npx vitest run` (37 integration tests against the real Worker and 
 | `src/ai.ts` | Workers AI calls, each with a timeout and a template fallback |
 | `src/ui.ts` | Layout, styles, light/dark theme, accessibility layer, the CSS flame |
 | `src/legal.ts` | Privacy policy, terms of use, cookie policy and the business details they use |
-| `src/font.ts` | Self-hosted Space Grotesk font |
+| `src/font.ts` | Self-hosted Fraunces and Jost fonts (same as techwomenaz.org) |
+| `src/notify.ts` | Notification bell, pop-ups, `/notifications` page and email preference |
+| `src/push.ts` | Web Push (VAPID) and the service worker |
+| `src/gcal.ts` | Google Calendar OAuth and meeting sync |
 
 Stack: one Cloudflare Worker (TypeScript, no framework), Cloudflare D1, Resend for email, and Workers AI
 (`@cf/google/gemma-4-26b-a4b-it`) with template fallbacks. AI and email run only in the Worker.

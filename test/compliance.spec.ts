@@ -45,12 +45,18 @@ describe("privacy and legal compliance", () => {
     }
   });
 
-  it("self-hosts the font", async () => {
-    const res = await new Browser().get("/fonts/space-grotesk-latin.woff2");
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toBe("font/woff2");
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    expect(String.fromCharCode(...bytes.slice(0, 4))).toBe("wOF2");
+  it("self-hosts the fonts of techwomenaz.org (Fraunces and Jost)", async () => {
+    for (const path of ["/fonts/fraunces-latin.woff2", "/fonts/jost-latin.woff2"]) {
+      const res = await new Browser().get(path);
+      expect(res.status, path).toBe(200);
+      expect(res.headers.get("content-type")).toBe("font/woff2");
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      expect(String.fromCharCode(...bytes.slice(0, 4))).toBe("wOF2");
+    }
+    const page = await (await new Browser().get("/privacy")).text();
+    expect(page).toContain('font-family:"Fraunces"');
+    expect(page).toContain('font-family:"Jost"');
+    expect(page).not.toContain("fonts.googleapis.com");
   });
 
   it("sets no cookie for visitors who are not signed in", async () => {

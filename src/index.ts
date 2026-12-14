@@ -3,7 +3,11 @@ import * as courses from "./courses";
 import * as employer from "./employer";
 import * as inbox from "./inbox";
 import * as legal from "./legal";
-import { FONT_PATH, fontResponse } from "./font";
+import { fontResponse } from "./font";
+import * as gcal from "./gcal";
+import * as notify from "./notify";
+import { serviceWorkerResponse } from "./push";
+import { LOGO_MARK } from "./logo";
 import * as pages from "./pages";
 import * as personal from "./personal";
 import * as social from "./social";
@@ -37,7 +41,15 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (path === "/health") return Response.json({ ok: true, db: !!env.DB, ai: !!env.AI });
   // Static, public and database-free: the self-hosted font and the legal pages.
   if (method === "GET" || method === "HEAD") {
-    if (path === FONT_PATH) return fontResponse();
+    if (path.startsWith("/fonts/")) {
+      const font = fontResponse(path);
+      if (font) return font;
+    }
+    if (path === "/sw.js") return serviceWorkerResponse();
+    if (path === "/icon.png") {
+      const bytes = Uint8Array.from(atob(LOGO_MARK.split(",")[1]), (c) => c.charCodeAt(0));
+      return new Response(bytes, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
+    }
     if (path === "/privacy" || path === "/privacy-policy") return legal.privacyPage();
     if (path === "/terms" || path === "/terms-and-conditions") return legal.termsPage();
     if (path === "/cookies" || path === "/cookie-policy") return legal.cookiesPage();
@@ -154,7 +166,8 @@ async function route(request: Request, env: Env): Promise<Response> {
       }
       if (path === "/courses/personal") return personal.personalPage(env, url, user);
       if ((r = m(/^\/courses\/personal\/(\d+)$/))) return personal.personalDetail(env, +r[1], url, user);
-      if ((r = m(/^\/courses\/(\d+)$/))) return courses.courseDetail(env, +r[1]);
+      if ((r = m(/^\/courses\/(\d+)$/))) return courses.courseDetail(env, +r[1], url, user);
+      if ((r = m(/^\/courses\/(\d+)\/edit$/))) return courses.courseEditForm(env, +r[1], url, user);
       if ((r = m(/^\/api\/opp-courses\/(\d+)$/))) return courses.apiOppCourses(env, +r[1]);
       if (path === "/opportunities") return pages.opportunities(env, url, user);
       if (path === "/opportunities/new") return admin ? pages.oppForm(url) : auth.forbidden();
@@ -164,6 +177,10 @@ async function route(request: Request, env: Env): Promise<Response> {
       if ((r = m(/^\/messages\/u:(\d+)$/))) return inbox.threadPage(env, user, +r[1]);
       if ((r = m(/^\/api\/dm\/(\d+)$/))) return inbox.apiDm(request, env, user, +r[1]);
       if (path === "/calendar") return inbox.calendarPage(env, user, url);
+      if (path === "/notifications") return notify.notificationsPage(env, user, url);
+      if (path === "/api/notifications") return notify.apiNotifications(env, user, url);
+      if (path === "/google/connect") return gcal.connectStart(request, env);
+      if (path === "/google/callback") return gcal.connectCallback(request, env, user, url);
     }
 
     if (method === "POST") {
@@ -212,7 +229,15 @@ async function route(request: Request, env: Env): Promise<Response> {
       if ((r = m(/^\/profile\/(\d+)$/))) return admin || isSelf(+r[1]) ? social.profileSubmit(request, env, +r[1]) : auth.forbidden();
       if (path === "/courses") return user.role === "mentor" || user.role === "employer" || admin ? courses.courseSubmit(request, env, user) : auth.forbidden();
       if (path === "/courses/personal") return user.role === "mentor" || admin ? personal.personalSubmit(request, env, user) : auth.forbidden();
+      if ((r = m(/^\/courses\/(\d+)$/))) return courses.courseUpdate(request, env, +r[1], user);
+      if ((r = m(/^\/courses\/(\d+)\/delete$/))) return courses.courseDelete(env, +r[1], user);
       if (path === "/calendar") return inbox.calendarSchedule(request, env, user);
+      if (path === "/notifications/read") return notify.markAllRead(env, user);
+      if (path === "/notifications/prefs") return notify.prefsSubmit(request, env, user);
+      if (path === "/notifications/test") return notify.testNotification(env, user);
+      if (path === "/api/push/subscribe") return notify.pushSubscribe(request, env, user);
+      if (path === "/api/push/unsubscribe") return notify.pushUnsubscribe(request, env, user);
+      if (path === "/google/disconnect") return gcal.disconnect(env, user);
       if ((r = m(/^\/api\/dm\/(\d+)$/))) return inbox.apiDm(request, env, user, +r[1]);
     }
 

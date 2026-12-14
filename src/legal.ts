@@ -152,6 +152,8 @@ export function privacyPage(): Response {
   <li><b>Approved employer contacts</b> can see which students fit their postings, with links to those students' profiles. They cannot see messages, pairs or program administration.</li>
   <li><b>Program administrators</b> at ${n} can see accounts and program activity in order to run the program, approve employers, reset passwords, delete accounts and handle problems.</li>
   <li><b>Service providers</b> that process data for us under their own privacy and security commitments: <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Cloudflare</a> (hosting, database, AI and server logs) and <a href="https://resend.com/legal/privacy-policy" rel="noopener">Resend</a> (sending email).</li>
+  <li><b>Google Calendar, only if you connect it.</b> When you choose "Connect Google Calendar", you sign in with Google and allow us to add events to your calendar. We then send Google the date, time, length, place or video link and topic of your mentorship meetings, and the first names of the pair, so they appear in your calendar. We store your Google email address and the access tokens Google gives us, nothing else from your Google account. You can disconnect at any time from your account page, which revokes our access; events already added stay in your calendar. Google's handling is covered by the <a href="https://policies.google.com/privacy" rel="noopener">Google Privacy Policy</a>.</li>
+  <li><b>Browser push, only if you turn it on.</b> Your browser maker (for example Google, Mozilla or Apple) delivers push notifications. We send it an empty wake-up signal only; the notification text is fetched from this site by your own browser.</li>
   <li><b>Legal reasons.</b> We may disclose information if the law requires it, or to protect the safety of a member or the public.</li>
 </ul>
 <p>We do not sell your personal information, and we do not share it for advertising.</p>
@@ -283,6 +285,7 @@ export function cookiesPage(): Response {
     <tr><td><code>theme</code></td><td>Remembers light or dark mode after you switch it.</td><td>Until you clear your browser data</td></tr>
     <tr><td><code>savedCourses</code></td><td>The courses you saved with "Save course".</td><td>Until you clear your browser data</td></tr>
     <tr><td><code>lessons-&lt;number&gt;</code>, <code>pc-&lt;number&gt;</code></td><td>Which lessons you ticked off in a course.</td><td>Until you clear your browser data</td></tr>
+    <tr><td><code>notifSeen</code></td><td>The newest notification already shown as a pop-up, so each one pops up once.</td><td>Until you clear your browser data</td></tr>
     <tr><td><code>go</code> (session storage)</td><td>Picks the page-change animation for the next page. Removed as soon as that page opens.</td><td>A moment</td></tr>
   </tbody>
 </table>

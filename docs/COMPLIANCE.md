@@ -80,7 +80,8 @@ keyboard only is still recommended.
 | TechWomenAZ logo (`src/logo.ts`, PNG) | Provided by TechWomenAZ (per the code comment) | **Confirm** TechWomenAZ owns it or has permission to use it on this site |
 | Hero landscape, charts, flames, icons | Inline SVG/CSS written for this project | No third-party rights |
 | Emoji | Rendered by the visitor's own system font | No assets shipped |
-| Space Grotesk font | The Space Grotesk Project Authors, SIL Open Font License 1.1 | Allowed for self-hosting; licence included in `licenses/SpaceGrotesk-OFL.txt` |
+| Fraunces font | The Fraunces Project Authors, SIL Open Font License 1.1 | Allowed for self-hosting; licence included in `licenses/Fraunces-OFL.txt` |
+| Jost font | The Jost Project Authors, SIL Open Font License 1.1 | Allowed for self-hosting; licence included in `licenses/Jost-OFL.txt` |
 
 No stock photos or other third-party images are used.
 
