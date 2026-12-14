@@ -214,7 +214,7 @@ export const NOTIFY_CSS = `
 .bell{position:relative}
 .bell .nbadge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--ember);color:#fff;font:700 .7rem/18px "Jost",system-ui,sans-serif;text-align:center}
 .ntoasts{position:fixed;right:1rem;top:4.5rem;z-index:20;display:flex;flex-direction:column;gap:.6rem;width:min(360px,calc(100vw - 2rem))}
-.ntoast{background:var(--card);color:var(--ink);border:1px solid var(--line);border-left:4px solid var(--ember);border-radius:14px;padding:.8rem 2.2rem .8rem .9rem;box-shadow:0 10px 30px rgba(43,26,61,.2);position:relative;animation:ntin .35s cubic-bezier(.22,1,.36,1) both}
+.ntoast{background:var(--card);color:var(--ink);border:1px solid var(--line);border-left:4px solid var(--ember);border-radius:14px;padding:.8rem 2.2rem .8rem .9rem;box-shadow:0 10px 30px rgba(90,40,15,.2);position:relative;animation:ntin .35s cubic-bezier(.22,1,.36,1) both}
 .ntoast b{display:block;margin-bottom:.15rem}.ntoast p{margin:0;font-size:.9rem;color:var(--muted)}
 .ntoast a.open{display:inline-block;margin-top:.4rem;font-weight:600;font-size:.9rem}
 .ntoast button{position:absolute;top:.35rem;right:.4rem;background:none;border:0;color:var(--muted);font-size:1.2rem;cursor:pointer;min-height:32px;min-width:32px}

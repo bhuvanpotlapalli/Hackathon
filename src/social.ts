@@ -166,7 +166,7 @@ export const SOCIAL_CSS_BASE = `
 .retchart .rb{fill:var(--ember);opacity:.85;transform-origin:bottom;transform-box:fill-box;animation:growUp .8s var(--ease-enter) both}
 @keyframes growUp{from{transform:scaleY(0)}to{transform:none}}
 .retchart .rline{stroke:var(--plum);stroke-width:3;stroke-dasharray:2000;stroke-dashoffset:2000;animation:draw 1.6s ease .4s forwards}
-html[data-theme=dark] .retchart .rline{stroke:#cdb5f0}html[data-theme=dark] .retchart .rdot{fill:#cdb5f0}
+html[data-theme=dark] .retchart .rline{stroke:#ffcf8a}html[data-theme=dark] .retchart .rdot{fill:#ffcf8a}
 .retchart .rdot{fill:var(--plum)}.retchart .rl{font:600 12px "Jost",system-ui,sans-serif;fill:var(--muted)}
 @keyframes draw{to{stroke-dashoffset:0}}
 .key{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin:0 .3rem 0 .6rem}.key.kb{background:var(--ember)}.key.kl{background:var(--plum);height:3px;vertical-align:3px}
@@ -348,7 +348,7 @@ export const MEETING_CSS = `
 .mtgs{display:flex;flex-direction:column;gap:.6rem}
 .mtg{display:grid;grid-template-columns:auto 1fr auto;gap:.8rem;align-items:center;padding:.7rem .8rem;border:1px solid var(--line);border-radius:14px;animation:enter .4s var(--ease-enter) both}
 .mtg-k{font:700 .72rem "Jost",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:.35rem .55rem;border-radius:8px;color:#fff;background:var(--plum)}
-.mtg.p .mtg-k{background:var(--sage)}.mtg.v .mtg-k{background:#5b4bd1}
+.mtg.p .mtg-k{background:var(--sage)}.mtg.v .mtg-k{background:#b45309}
 .mtg-a{display:flex;gap:.35rem;align-items:center}.mtg-a form{margin:0}
 @media (max-width:600px){.mtg{grid-template-columns:1fr}.mtg-a{flex-wrap:wrap}}
 `;

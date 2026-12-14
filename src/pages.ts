@@ -424,7 +424,7 @@ export async function pairPage(env: Env, pairId: number, url: URL, user: Me): Pr
   const doneCount = milestones.filter((m) => m.done).length;
 
   const body = `
-${pair.active ? "" : `<div class="notice" style="background:#f3ece5;border-color:#e0d2c4;color:#4a3d52">This mentorship has ended. The history below is kept for both of you.${user.userId === pair.mentee_id ? ` <a href="/matches/${pair.mentee_id}">Find a new mentor</a>` : ""}</div>`}
+${pair.active ? "" : `<div class="notice" style="background:#f3ece5;border-color:#e0d2c4;color:#5b3a29">This mentorship has ended. The history below is kept for both of you.${user.userId === pair.mentee_id ? ` <a href="/matches/${pair.mentee_id}">Find a new mentor</a>` : ""}</div>`}
 ${url.searchParams.get("new") ? `<div class="notice">It's a match. ${esc(pair.mentee_name)} and ${esc(pair.mentor_name)} are paired. Book your first 20 minutes.</div>` : ""}
 ${url.searchParams.get("scheduled") ? `<div class="notice">Meeting scheduled. Add it to your calendar below.</div>` : ""}${url.searchParams.get("cancelled") ? `<div class="notice">Meeting cancelled.</div>` : ""}
 ${fromHeat !== null ? `<div class="notice">Meeting logged. Your flame grew from ${fromHeat} to ${flame.heat}.</div>` : ""}
@@ -622,7 +622,7 @@ export async function campfire(env: Env, url: URL): Promise<Response> {
       : `<p class="muted">Every flame is lit. 🎉</p>`
   }</div>
   <div class="card"><h2 style="font-size:1.2rem">Rise Report: before → after</h2>
-    ${bar("Confidence when they joined", before, "#c9b8d9")}
+    ${bar("Confidence when they joined", before, "#ffcf8a")}
     ${bar("Confidence after mentoring", after, "var(--ember)")}
     <p class="muted" style="font-size:.85rem">Combined numbers only, no names. ${withData.length} pairs with check-ins.</p>
     <div id="rise" aria-live="polite" style="white-space:pre-line;margin:.6rem 0"></div>

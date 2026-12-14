@@ -229,7 +229,7 @@ export const PERSONAL_CSS = `
 .ctabs a{padding:.55rem 1rem;border-radius:10px;font-weight:600;color:var(--ink)!important;text-decoration:none!important;border:0!important;transition:background-color .2s,color .2s}
 .ctabs a.on{background:var(--ember);color:#fff!important;box-shadow:0 4px 14px rgba(255,107,53,.35)}
 .pcourse{color:var(--ink)!important;text-decoration:none!important;transition:transform .2s,box-shadow .2s;animation:enter .5s var(--ease-enter) both}
-.pcourse:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(31,23,41,.12)}
+.pcourse:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(90,40,15,.12)}
 .mini{margin:0;padding-left:1.1rem;font-size:.9rem}.mini li{margin:.15rem 0}
 .btn.working{animation:breathe 1.2s ease-in-out infinite}
 .pc-prog{height:8px;border-radius:99px;background:rgba(255,255,255,.2);margin:1rem 0 .4rem;overflow:hidden;position:relative;z-index:1}
@@ -238,7 +238,7 @@ export const PERSONAL_CSS = `
 .modules::before{content:"";position:absolute;left:21px;top:10px;bottom:10px;width:2px;background:linear-gradient(var(--ember),var(--gold));opacity:.5}
 .module{display:flex;gap:1rem;margin:0 0 1rem;animation:enter .6s var(--ease-enter) var(--d) both}
 .mnum{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:700 1.1rem "Fraunces",Georgia,serif;color:#fff;background:var(--ember);position:relative;z-index:1;box-shadow:0 0 0 6px var(--sand)}
-html[data-theme=dark] .mnum{box-shadow:0 0 0 6px #1a1224}
+html[data-theme=dark] .mnum{box-shadow:0 0 0 6px #1f140d}
 .mbody{flex:1;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1rem 1.2rem}
 .mbody h3{margin:0 0 .2rem;font-size:1.15rem}.mbody p{margin:0 0 .6rem}
 .steps{list-style:none;padding:0;margin:0 0 .5rem}.steps li{margin:.25rem 0}

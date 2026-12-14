@@ -48,9 +48,9 @@ function bodyHtml(mail: Mail): string {
     .map((line) => (line.trim() ? `<p style="margin:0 0 .8rem;line-height:1.5">${escapeHtml(line)}</p>` : ""))
     .join("");
   const url = mail.text.match(/https?:\/\/\S+/)?.[0];
-  return `<!doctype html><html><body style="margin:0;background:#f7f1e8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#241a2e">
+  return `<!doctype html><html><body style="margin:0;background:#f7f1e8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#2b1d16">
 <div style="max-width:560px;margin:0 auto;padding:24px 20px">
-  <div style="background:#241a2e;border-radius:16px;padding:20px 22px;color:#fff">
+  <div style="background:#2b1d16;border-radius:16px;padding:20px 22px;color:#fff">
     <div style="font-size:20px;font-weight:700">Tech<span style="color:#ff6b35">Women</span>AZ</div>
     <div style="opacity:.75;font-size:13px;margin-top:4px">Mentorship program</div>
   </div>
@@ -58,7 +58,7 @@ function bodyHtml(mail: Mail): string {
     ${paragraphs}
     ${url ? `<p style="margin:1.2rem 0 0"><a href="${escapeHtml(url)}" style="background:#ff6b35;color:#fff;text-decoration:none;padding:.7rem 1.1rem;border-radius:10px;font-weight:600;display:inline-block">Open TechWomenAZ</a></p>` : ""}
   </div>
-  <p style="color:#7a6f85;font-size:12px;margin:14px 2px">You get this because you have a TechWomenAZ mentorship account. Reply to this email to reach the program team.</p>
+  <p style="color:#7a6658;font-size:12px;margin:14px 2px">You get this because you have a TechWomenAZ mentorship account. Reply to this email to reach the program team.</p>
 </div></body></html>`;
 }
 
