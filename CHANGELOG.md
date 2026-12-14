@@ -6,6 +6,12 @@ All work done to turn the hackathon demo into a site a company can run. Live at
 Scope: 8 commits, 21 files, +2,211 / −925 lines, starting from the demo build
 (`5c8d6bb`) and ending at `9d3980b`.
 
+## 2026-12-14: techwomenaz.org colour scheme
+
+- **Look:** the site now uses techwomenaz.org's palette: cream and blush backgrounds, sunset-orange headings and buttons, deep rust accents and a blush footer (no navy). Light top bar with small-caps links, pill buttons, blush page banners, and a desert-sunrise home page. Dark mode is warm brown instead of purple. Emails match.
+- **Accessibility:** orange used for text and button fills is the site's deeper orange (white on #B84E10 is 5.1:1, darker still on blush banners); axe-core reports no contrast issues on the main pages in light and dark mode.
+- **Fix:** the home page's section dots no longer cover the hero on phones.
+
 ## 2026-12-14: Google Calendar, notifications, course creation and fonts
 
 - **Google Calendar:** members connect their Google account (OAuth, `calendar.events` scope) from `/account` or `/calendar`. Booked meetings are added to each connected member's Google Calendar and removed on cancel; existing meetings are added on connect; disconnecting or deleting the account revokes access. Every meeting has an *Add to Google Calendar* button. Outlook wording is gone.
